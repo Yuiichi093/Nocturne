@@ -436,7 +436,7 @@ module.exports = function (app, db) {
       let used = false;
 
       (urls || []).forEach((url) => {
-        if (merged.length >= 4) return;
+        if (merged.length >= MAX_REFS) return;
         if (merged.includes(url)) return;
 
         merged.push(url);
@@ -466,9 +466,34 @@ module.exports = function (app, db) {
     const normalize = (value) => cleanText(value).replace(/\s+/g, '');
     const wanted = normalize(detail.identity_name);
 
+    // 参考图可以是纯地址，也可以是 { url, label }（label 是她写的「这套是红衣版」）
+    const refUrlOf = (entry) => refImageUrl(
+      typeof entry === 'string' ? entry : (entry && entry.url)
+    );
+
+    const refLabelOf = (entry) => (entry && typeof entry === 'object'
+      ? cleanText(entry.label)
+      : '');
+
     const refsOf = (card) => (card && Array.isArray(card.ref_images)
-      ? card.ref_images.map(refImageUrl).filter(Boolean)
+      ? card.ref_images.map(refUrlOf).filter(Boolean)
       : []);
+
+    // 单独留一份「地址 → 说明」，生成时按这个顺序告诉模型每一张管什么
+    const labels = {};
+
+    const remember = (card) => {
+      (card && Array.isArray(card.ref_images) ? card.ref_images : []).forEach((entry) => {
+        const url = refUrlOf(entry);
+        const label = refLabelOf(entry);
+        if (url && label && !labels[url]) labels[url] = label;
+      });
+    };
+
+    // 一张身份卡上放了两版样子（比如换了造型的设定图）时，
+    // 生图模型会被两张脸带跑。这里只按她排的顺序处理，
+    // 但不再让别的身份卡/别的角色的图排在「这个人的脸」前面。
+    const MAX_REFS = 3;
 
     // 老会话（1.2.20 之前建的）身上没存 identity_refs，
     // 这时候回剧本里按身份名把那张身份卡的参考图捞出来，不然她会以为设定图没用上
@@ -497,6 +522,8 @@ module.exports = function (app, db) {
       identityRefs = refsOf(matchedCard);
       if (identityRefs.length) identityTag = 'identity:script';
     }
+
+    if (matchedCard) remember(matchedCard);
 
     detail.identity_refs = identityRefs.length;
 
@@ -536,11 +563,29 @@ module.exports = function (app, db) {
 
     detail.character_refs = characterRefs.length;
 
+    // 排位很重要：模型看图时默认第一张是「这个人长什么样」，
+    // 所以本身份的图一定在最前，角色设定图第二，其他身份的图放最后
     addAll(identityRefs, identityTag);
-    addAll(otherIdentityRefs, 'identity:other');
     addAll(characterRefs, 'character');
+    addAll(otherIdentityRefs, 'identity:other');
 
-    return { refImages: merged, sources, detail };
+    // 顺序固定下来，再交给前端说她听：多张图时先按第一张的脸来
+    const roleTags = [];
+
+    if (identityRefs.length) roleTags.push('你的样子');
+    if (characterRefs.length) roleTags.push('角色设定');
+    if (otherIdentityRefs.length) roleTags.push('其他身份');
+
+    detail.reference_order = roleTags;
+
+    // 每个地址配一句说明，前端挑图时要按地址对上，所以给成映射
+    const labelMap = {};
+
+    merged.forEach((url) => {
+      if (labels[url]) labelMap[url] = labels[url];
+    });
+
+    return { refImages: merged, sources, detail, refLabels: labelMap };
   }
 
   // 有的家出错时回一坨 JSON，捞一句人话出来
@@ -1630,6 +1675,36 @@ module.exports = function (app, db) {
       });
     }
   });
+  // 画图前先问一次：这次会自动套用哪几张参考图，各自叫什么
+  app.get('/api/theater/sessions/:id/references', (req, res) => {
+    const session = db.prepare('SELECT * FROM theater_sessions WHERE id = ?')
+      .get(req.params.id);
+
+    if (!session) {
+      return res.status(404).json({ error: '剧场会话不存在' });
+    }
+
+    const script = db.prepare('SELECT * FROM theater_scripts WHERE id = ?')
+      .get(session.script_id);
+
+    let characterId = Number(req.query.character_id || 0);
+
+    if (!characterId && script) {
+      const castIds = safeJsonParse(script.cast_ids, []);
+      characterId = Number(castIds[0] || 0);
+    }
+
+    const sceneRefs = buildSceneReferences(session, characterId);
+
+    res.json({
+      images: sceneRefs.refImages.map((url) => ({
+        url: url,
+        label: sceneRefs.refLabels[url] || ''
+      })),
+      order: sceneRefs.detail.reference_order || []
+    });
+  });
+
   // 给当前这一幕生成一张插画，作为一条带图消息进对话流
   app.post('/api/theater/sessions/:id/image', async (req, res) => {
     const session = db.prepare('SELECT * FROM theater_sessions WHERE id = ?')
@@ -1710,6 +1785,13 @@ module.exports = function (app, db) {
 
     const sceneRefs = buildSceneReferences(session, characterId);
 
+    // 前端明确挑了几张就按它的顺序用；没挑（或者挑空了）就用全部
+    const picked = Array.isArray(body.ref_images) && body.ref_images.length
+      ? body.ref_images.map((url) => cleanText(url)).filter(Boolean)
+      : null;
+
+    const refImages = picked || sceneRefs.refImages;
+
     let result = null;
 
     try {
@@ -1717,7 +1799,7 @@ module.exports = function (app, db) {
         prompt,
         size,
         // 有拼好的参考图就显式传，生图接口优先用它
-        ref_images: sceneRefs.refImages.length ? sceneRefs.refImages : undefined,
+        ref_images: refImages.length ? refImages : undefined,
         character_id: characterId || undefined,
         model_id: Number(body.model_id || 0) || undefined
       }, req.headers.cookie);
@@ -1744,6 +1826,9 @@ module.exports = function (app, db) {
     }
 
     const withReference = !!(result.data && result.data.with_reference);
+    const referenceOrder = Array.isArray(sceneRefs.detail.reference_order)
+      ? sceneRefs.detail.reference_order
+      : [];
     const referenceError = cleanText(result.data && result.data.reference_error).slice(0, 200);
 
     const meta = {
@@ -1757,9 +1842,13 @@ module.exports = function (app, db) {
     };
 
     // 记一下这次参考图是从哪来的，排查「为什么没套上我的设定图」时有用
-    if (sceneRefs.refImages.length) {
+    if (refImages.length) {
       meta.reference_sources = sceneRefs.sources.slice();
-      meta.reference_count = sceneRefs.refImages.length;
+      meta.reference_count = refImages.length;
+      meta.reference_order = referenceOrder;
+      meta.reference_labels = refImages
+        .map((url) => sceneRefs.refLabels[url] || '')
+        .filter(Boolean);
     } else {
       // 一张都没有：把「为什么没有」记下来，前端原样说给她听，省得她一直猜
       meta.reference_count = 0;

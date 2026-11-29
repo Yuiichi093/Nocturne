@@ -606,11 +606,29 @@
       return total ? '<span class="identity-ref-count">参考图 ' + total + '</span>' : '';
     }
 
+    // 参考图现在存成 { url, label }：label 是「这套是红衣版」这类说明，
+    // 老数据还只是字符串，读的时候兼容一下
+    function normalizeRef(entry) {
+      if (typeof entry === 'string') return { url: entry, label: '' };
+      if (!entry || !entry.url) return null;
+      return { url: String(entry.url), label: String(entry.label || '') };
+    }
+
+    function refUrlOf(entry) {
+      return typeof entry === 'string' ? entry : String((entry && entry.url) || '');
+    }
+
+    function refLabelOf(entry) {
+      return typeof entry === 'string' ? '' : String((entry && entry.label) || '');
+    }
+
     function renderModalRefs() {
       const box = document.getElementById('identityRefPicker');
       box.innerHTML = '';
 
-      modalRefImages.forEach((url, index) => {
+      modalRefImages.forEach((entry, index) => {
+        const url = refUrlOf(entry);
+
         const thumb = document.createElement('div');
         thumb.className = 'ref-thumb';
 
@@ -629,6 +647,23 @@
           renderModalRefs();
         });
         thumb.appendChild(remove);
+
+        // 给每张图写一句说明，生图时会一并交给模型
+        const label = document.createElement('input');
+        label.type = 'text';
+        label.className = 'ref-label';
+        label.placeholder = '这张参考什么？';
+        label.value = refLabelOf(entry);
+        label.addEventListener('input', () => {
+          const current = modalRefImages[index];
+
+          if (typeof current === 'string') {
+            modalRefImages[index] = { url: current, label: label.value };
+          } else if (current) {
+            current.label = label.value;
+          }
+        });
+        thumb.appendChild(label);
 
         box.appendChild(thumb);
       });
@@ -693,7 +728,7 @@
         return;
       }
 
-      modalRefImages = defaults.slice(0, 4);
+      modalRefImages = defaults.slice(0, 4).map(normalizeRef).filter(Boolean);
       renderModalRefs();
       document.getElementById('status').textContent = '已用回来源里的设定图，记得保存身份';
     }
@@ -749,7 +784,7 @@
         document.getElementById('identityDesc').value = item.desc || '';
 
         modalRefImages = Array.isArray(item.ref_images)
-          ? item.ref_images.slice(0, 4)
+          ? item.ref_images.slice(0, 4).map(normalizeRef).filter(Boolean)
           : [];
         modalRefSource = item.ref_source && item.ref_source.kind
           ? Object.assign({}, item.ref_source)
@@ -820,7 +855,10 @@
         name: document.getElementById('identityName').value.trim(),
         role: document.getElementById('identityRole').value.trim(),
         desc: document.getElementById('identityDesc').value.trim(),
-        ref_images: modalRefImages.slice(0, 4)
+        ref_images: modalRefImages.slice(0, 4).map((entry) => ({
+          url: refUrlOf(entry),
+          label: refLabelOf(entry).trim()
+        }))
       };
 
       if (modalRefSource && modalRefSource.kind) {
@@ -888,8 +926,10 @@
           const url = String(data.url || '');
 
           // 只存 /uploads/... 相对地址，别把绝对路径写进剧本
-          if (url.startsWith('/uploads/') && !modalRefImages.includes(url)) {
-            modalRefImages.push(url);
+          const already = modalRefImages.some((entry) => refUrlOf(entry) === url);
+
+          if (url.startsWith('/uploads/') && !already) {
+            modalRefImages.push({ url: url, label: '' });
             added += 1;
           }
 
@@ -1120,9 +1160,9 @@
 
       const refs = Array.isArray(item.ref_images) ? item.ref_images.slice(0, 4) : [];
 
-      modalRefImages = refs;
+      modalRefImages = refs.map(normalizeRef).filter(Boolean);
       modalRefSource = { kind: kind, id: Number(id), world_id: Number(worldId) };
-      sourceDefaultRefs = refs.slice();
+      sourceDefaultRefs = modalRefImages.slice();
 
       document.getElementById('identityName').value = name;
       document.getElementById('identityRole').value = role;
@@ -1256,4 +1296,16 @@
   </script>
   <script src="/back-nav.js"></script>
 </body>
-</html>
+</html><style>
+  /* 参考图下面的说明输入框 */
+  .ref-thumb .ref-label {
+    width: 100%;
+    margin-top: 4px;
+    padding: 4px 6px;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 6px;
+    font-size: 11px;
+    background: #fff;
+    box-sizing: border-box;
+  }
+</style>

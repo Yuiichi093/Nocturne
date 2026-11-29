@@ -264,6 +264,8 @@ addColumnIfMissing('messages', 'image_url', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('messages', 'image_desc', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('model_profiles', 'is_vision', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('model_profiles', 'is_image', 'INTEGER NOT NULL DEFAULT 0');
+// 1 = 这个家一次只收一张参考图（被 400 拒过），下次别再试多图
+addColumnIfMissing('model_profiles', 'single_image', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('characters', 'ref_image', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('user_personas', 'ref_image', "TEXT NOT NULL DEFAULT ''");
 

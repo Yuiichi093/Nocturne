@@ -531,9 +531,13 @@
         note.textContent = describeMissingReferences(meta.reference_missing);
         block.appendChild(note);
       } else if (Number(meta.reference_count) > 0) {
+        const order = Array.isArray(meta.reference_order) && meta.reference_order.length
+          ? '（' + meta.reference_order.join(' → ') + '）'
+          : '';
+
         const note = document.createElement('div');
         note.className = 'image-note image-note-inline';
-        note.textContent = '参考图用了 ' + Number(meta.reference_count) + ' 张';
+        note.textContent = '参考图用了 ' + Number(meta.reference_count) + ' 张' + order;
         block.appendChild(note);
       }
     } else if (message.content) {
@@ -1151,6 +1155,82 @@
     if (drawing) return;
     $('drawStatus').textContent = '';
     openSheet('drawSheet');
+    loadDrawRefs();
+  }
+
+  // 这次会自动套用哪些参考图：默认全勾，不想用的点掉。
+  // 图上的说明也带过来，一眼看出哪张是衣服、哪张是脸。
+  let drawRefChoices = [];
+
+  async function loadDrawRefs() {
+    const box = $('drawRefs');
+
+    if (!box) return;
+
+    box.textContent = '读取中…';
+
+    try {
+      const response = await fetch(
+        '/api/theater/sessions/' + sessionId + '/references'
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || '读不到参考图');
+      }
+
+      drawRefChoices = (data.images || []).map((item) => ({
+        url: item.url,
+        label: item.label || '',
+        on: true
+      }));
+
+      renderDrawRefs();
+    } catch (error) {
+      box.textContent = '参考图读不出来：' + error.message;
+    }
+  }
+
+  function renderDrawRefs() {
+    const box = $('drawRefs');
+
+    if (!box) return;
+
+    if (!drawRefChoices.length) {
+      box.textContent = '这次没有参考图，会纯按文字画。';
+      return;
+    }
+
+    box.innerHTML = '';
+
+    drawRefChoices.forEach((item) => {
+      const cell = document.createElement('label');
+      cell.className = 'draw-ref' + (item.on ? ' on' : '');
+
+      const thumb = document.createElement('img');
+      thumb.src = item.url;
+      thumb.alt = item.label || '参考图';
+      cell.appendChild(thumb);
+
+      if (item.label) {
+        const tag = document.createElement('span');
+        tag.className = 'draw-ref-label';
+        tag.textContent = item.label;
+        cell.appendChild(tag);
+      }
+
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = item.on;
+      check.addEventListener('change', () => {
+        item.on = check.checked;
+        cell.classList.toggle('on', item.on);
+      });
+      cell.appendChild(check);
+
+      box.appendChild(cell);
+    });
   }
 
   // 把接口的原始错误（可能是 JSON 串）压成一句人话
@@ -1332,7 +1412,9 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             prompt: reusePrompt || typedPrompt,
-            size: sizeInput ? sizeInput.value : '1024x1024'
+            size: sizeInput ? sizeInput.value : '1024x1024',
+            // 只发她勾上的那几张
+            ref_images: drawRefChoices.filter((item) => item.on).map((item) => item.url)
           })
         }
       );

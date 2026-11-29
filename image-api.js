@@ -539,16 +539,20 @@ function register(app, db) {
   // 1x1 小图探参考图接口时用；拼图不参与探测
 
   // 带参考图的请求：OpenAI 的 /images/edits 走 multipart
-  async function requestImageWithReference(modelRow, prompt, size, refs) {
+  async function requestImageWithReference(modelRow, prompt, size, refs, allowMulti) {
     const headers = { ...parseHeaders(modelRow.extra_headers) };
 
     if (!headers.Authorization && !headers.authorization) {
       headers.Authorization = 'Bearer ' + modelRow.api_key;
     }
 
-    const referencePrompt =
-      '参考图里是人物外貌参考（发型、瞳色、服装、气质）。' +
-      '按这些特征来画，不要照抄姿势：' + prompt;
+    // 多张参考图时把「哪张管什么」说清楚，不然模型会把两张脸揉在一起
+    const referencePrompt = refs.length > 1
+      ? '提供了 ' + refs.length + ' 张参考图。第 1 张是这个人的样子，' +
+        '以第 1 张的脸、发型和瞳色为准，第 2 张及以后的只参考服装、氛围和场景。' +
+        '不要把不同参考图里的人混成同一个人，也不要照抄参考图里的姿势：' + prompt
+      : '参考图里是人物外貌参考（发型、瞳色、服装、气质）。' +
+        '按这些特征来画，不要照抄姿势：' + prompt;
 
     const urls = buildUrls(modelRow.base_url, 'images/edits');
     const truncated = (text) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -562,7 +566,9 @@ function register(app, db) {
     let lastError = '';
 
     // 顺序：原样多张 → 只塞第一张（+ 提示词说明还参考了别的图）
-    const pickedSets = refs.length > 1 ? [refs, refs.slice(0, 1)] : [refs];
+    const pickedSets = !allowMulti
+      ? [refs.slice(0, 1)]
+      : (refs.length > 1 ? [refs, refs.slice(0, 1)] : [refs]);
 
     for (const url of urls) {
       const attemptErrors = [];
@@ -987,13 +993,23 @@ function register(app, db) {
             modelRow,
             prompt,
             size,
-            refs
+            refs,
+            // 上次多张被拒过的模型就别再试多张了，省一趟白等
+            !modelRow.single_image
           );
 
           return res.json({ ok: true, url: result.url, with_reference: true });
         } catch (e) {
           // 记住为什么没套上参考图，退回纯文字生成时告诉用户
           referenceError = String((e && e.message) || '').slice(0, 200);
+
+          // 多张被 400 拒掉的：记进模型身上，下次直接只发一张
+          if (refs.length > 1 && /400|多张|只收一张/.test(referenceError)) {
+            try {
+              db.prepare('UPDATE model_profiles SET single_image = 1 WHERE id = ?')
+                .run(modelRow.id);
+            } catch (err) {}
+          }
         }
 
         // 没有 /images/edits 的平台（魔搭）：改走「异步任务 + image_url」
