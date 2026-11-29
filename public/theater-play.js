@@ -556,6 +556,44 @@
 
   // 每个 role='options' 的消息都渲染成完整卡片（历史步骤也带胶囊 / ✎ / 🗑 / 开分支）；
   // 同一段旁白的多版只画一张卡，显示 stepIndex 指定的那一版。
+  // 模型有时把选项直接写进旁白末尾（「A. xxx B. xxx …」），
+  // 下面又另存一行 options，页面上就出现两套。渲染时把尾巴切出去。
+  function splitTrailingOptions(text) {
+    const raw = String(text || '');
+    const lines = raw.split('\n');
+
+    const marker = /^\s*[A-DＡ-Ｄ][.．、:：)）]\s*\S/;
+    let start = -1;
+
+    for (let i = 0; i < lines.length; i += 1) {
+      if (marker.test(lines[i])) {
+        start = i;
+        break;
+      }
+    }
+
+    if (start < 0) return { head: raw, choices: [] };
+
+    // 从「A.」开始必须连续是 A、B、C、D，中间夹太多别的不算
+    const choices = [];
+    let i = start;
+
+    while (i < lines.length && choices.length < 4) {
+      if (!marker.test(lines[i])) break;
+      // 只削掉开头的「A.」，不能用 replace(marker) ——
+      // 正则会顺带吃掉选项第一个字（「花雪一」变「雪一」）
+      choices.push(lines[i].replace(/^\s*[A-DＡ-Ｄ][.．、:：)）]\s*/, '').trim());
+      i += 1;
+    }
+
+    if (choices.length < 2) return { head: raw, choices: [] };
+
+    return {
+      head: lines.slice(0, start).join('\n').replace(/\s+$/, ''),
+      choices
+    };
+  }
+
   function renderStory(options) {
     const story = $('story');
     story.innerHTML = '';
@@ -601,11 +639,19 @@
 
     messages.forEach((message) => {
       if (message.role === 'narration') {
+        const split = splitTrailingOptions(message.content || '');
+
         const block = document.createElement('div');
         block.className = 'narration-block';
-        block.textContent = message.content || '';
+        block.textContent = split.head;
         block.dataset.narrationRow = String(message.id);
         story.appendChild(block);
+
+        // 正文里自带的 A/B/C/D 不再留在旁白里，跟卡片重复，看着像出了两套
+        if (split.choices.length) {
+          block.dataset.inlineOptions = '1';
+        }
+
         return;
       }
 
