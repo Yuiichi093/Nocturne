@@ -604,6 +604,7 @@
         const block = document.createElement('div');
         block.className = 'narration-block';
         block.textContent = message.content || '';
+        block.dataset.narrationRow = String(message.id);
         story.appendChild(block);
         return;
       }
@@ -623,6 +624,7 @@
         bubble.className = 'user-bubble';
         bubble.textContent = message.content || '';
         block.appendChild(bubble);
+        block.dataset.userRow = String(message.id);
         story.appendChild(block);
         return;
       }
@@ -726,6 +728,7 @@
     const card = document.createElement('div');
     card.className = 'options-card' + (isLatest ? '' : ' is-history');
     card.dataset.stepCard = String(key);
+    card.dataset.stepKey = String(key);
     card.dataset.narrationId = String(narrationId || 0);
     card.dataset.stepOptionsId = String(message.id);
 

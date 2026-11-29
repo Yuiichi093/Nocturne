@@ -1135,3 +1135,16 @@ html[data-theme="dark"] .bottom-nav {
   right: 4px;
   margin: 0;
 }
+
+/* 卡片里的选项列表限高：四五个选项不该把整个卡片撑成整屏，
+   下面的正文和贴底的底部导航也不再压上来 */
+.options-list {
+  max-height: 62vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+/* 常驻的底部导航是浮的，正文末尾多留一块，最后一行不被它盖住 */
+body .story {
+  padding-bottom: calc(110px + var(--safe));
+}
