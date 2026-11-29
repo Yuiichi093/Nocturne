@@ -1413,8 +1413,10 @@
           body: JSON.stringify({
             prompt: reusePrompt || typedPrompt,
             size: sizeInput ? sizeInput.value : '1024x1024',
-            // 只发她勾上的那几张
-            ref_images: drawRefChoices.filter((item) => item.on).map((item) => item.url)
+            // 只发她勾上的那几张；一张都没勾就明确发空数组，
+            // 不能传 undefined——后端会以为「没挑过」，又退回全部参考图
+            ref_images: drawRefChoices.filter((item) => item.on).map((item) => item.url),
+            refs_picked: true
           })
         }
       );

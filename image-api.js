@@ -169,12 +169,22 @@ function register(app, db) {
 
     if (!Array.isArray(urls)) return files;
 
-    urls.forEach((url) => {
+    urls.forEach((item) => {
+      // 也能收 { url, label }：她写的说明跟着一起带给模型
+      const url = typeof item === 'string' ? item : (item && item.url);
       const entry = refEntry(url, files);
-      if (entry) files.push(entry);
+
+      if (!entry) return;
+
+      if (item && typeof item === 'object' && item.label) {
+        entry.label = cleanText(item.label);
+      }
+
+      files.push(entry);
     });
 
-    return files.slice(0, 4);
+    // 她挑了几张就发几张，不收窄到 4 张
+    return files;
   }
 
   // 有的平台 HTTP 200 但 body 里是错误（魔搭就是 errors.message），别当成「返回格式不认识」
@@ -546,13 +556,23 @@ function register(app, db) {
       headers.Authorization = 'Bearer ' + modelRow.api_key;
     }
 
+    // 她给每张图写了说明（比如「这套是红衣版」），按顺序原样交给模型
+    const labels = (refs || [])
+      .map((ref) => cleanText(ref && ref.label))
+      .filter(Boolean);
+
+    const labelLine = labels.length
+      ? '（参考图依次是：' + labels.join('；') + '。）'
+      : '';
+
     // 多张参考图时把「哪张管什么」说清楚，不然模型会把两张脸揉在一起
     const referencePrompt = refs.length > 1
       ? '提供了 ' + refs.length + ' 张参考图。第 1 张是这个人的样子，' +
         '以第 1 张的脸、发型和瞳色为准，第 2 张及以后的只参考服装、氛围和场景。' +
-        '不要把不同参考图里的人混成同一个人，也不要照抄参考图里的姿势：' + prompt
+        '不要把不同参考图里的人混成同一个人，也不要照抄参考图里的姿势。' +
+        labelLine + '现在就画这一幕：' + prompt
       : '参考图里是人物外貌参考（发型、瞳色、服装、气质）。' +
-        '按这些特征来画，不要照抄姿势：' + prompt;
+        '按这些特征来画，不要照抄姿势。' + labelLine + '现在就画这一幕：' + prompt;
 
     const urls = buildUrls(modelRow.base_url, 'images/edits');
     const truncated = (text) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);

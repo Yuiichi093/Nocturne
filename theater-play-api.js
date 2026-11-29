@@ -1785,12 +1785,21 @@ module.exports = function (app, db) {
 
     const sceneRefs = buildSceneReferences(session, characterId);
 
-    // 前端明确挑了几张就按它的顺序用；没挑（或者挑空了）就用全部
-    const picked = Array.isArray(body.ref_images) && body.ref_images.length
-      ? body.ref_images.map((url) => cleanText(url)).filter(Boolean)
-      : null;
+    // 前端明确挑了图就严格按她挑的来：一张都没勾就是 0 张，不许偷偷补全
+    const refsPicked = body.refs_picked === true || Array.isArray(body.ref_images);
 
-    const refImages = picked || sceneRefs.refImages;
+    // 挑选只决定「发哪几张」，说明按地址从剧本里补回来
+    const refImages = refsPicked
+      ? (Array.isArray(body.ref_images) ? body.ref_images : [])
+        .map((url) => cleanText(url))
+        .filter(Boolean)
+      : sceneRefs.refImages;
+
+    const refPayload = refImages.map((url) => (
+      sceneRefs.refLabels[url]
+        ? { url: url, label: sceneRefs.refLabels[url] }
+        : url
+    ));
 
     let result = null;
 
@@ -1799,7 +1808,7 @@ module.exports = function (app, db) {
         prompt,
         size,
         // 有拼好的参考图就显式传，生图接口优先用它
-        ref_images: refImages.length ? refImages : undefined,
+        ref_images: refPayload.length ? refPayload : undefined,
         character_id: characterId || undefined,
         model_id: Number(body.model_id || 0) || undefined
       }, req.headers.cookie);
