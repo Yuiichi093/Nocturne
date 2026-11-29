@@ -45,7 +45,7 @@
     <button data-panel="chapters" type="button">章节</button>
     <button data-panel="correct" type="button">修正</button>
     <button data-panel="info" type="button">信息</button>
-    <button data-panel="forum" type="button">论坛</button>
+    <button data-panel="album" type="button">相册</button>
   </nav>
 
   <div class="sheet-backdrop" id="sheetBackdrop"></div>
@@ -75,10 +75,11 @@
     <button class="sheet-btn ghost" data-close type="button">关闭</button>
   </section>
 
-  <section class="sheet" id="forumSheet">
+  <section class="sheet" id="albumSheet">
     <div class="sheet-handle"></div>
-    <h2>论坛</h2>
-    <div class="sheet-content">论坛后续接入。</div>
+    <h2>相册</h2>
+    <p class="sheet-tip">这个剧场里画过的图都在这，点开可以放大、保存，或者跳回那一幕。</p>
+    <div id="albumContent" class="sheet-content album-grid">加载中...</div>
     <button class="sheet-btn ghost" data-close type="button">关闭</button>
   </section>
 

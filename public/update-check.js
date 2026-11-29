@@ -57,10 +57,16 @@
     briefNotes = picked.brief;
     noteText.textContent = picked.brief;
     noteText.classList.remove('expanded');
+    // 换了一次说明就把展开状态复位，不然按钮还写着「收起」
+    if (noteMore) noteMore.textContent = '展开全部更新';
+
+    // 重新检查（刷新页面）时也把整块重置，避免一进来就是展开态
+    if (box) box.hidden = true;
 
     if (noteMore) {
       const longEnough = picked.full.length > picked.brief.length + 40 || picked.brief.split('\n').length >= 5;
-      noteMore.hidden = !longEnough;
+      // 用 display 控制：有的机型上 hidden 属性被 .update-more 的 display:inline-block 顶掉了
+      noteMore.style.display = longEnough ? '' : 'none';
       noteMore.textContent = '展开全部更新';
     }
   }
@@ -118,7 +124,9 @@
   }
 
   if (noteMore) {
-    noteMore.addEventListener('click', () => {
+    noteMore.addEventListener('click', (event) => {
+      // 按钮在 p 外面，正常不会冒泡到别处；这里只是防止点一下被当成「点空白收起」
+      event.stopPropagation();
       const expanded = noteText.classList.toggle('expanded');
       noteText.textContent = expanded ? fullNotes : briefNotes;
       noteMore.textContent = expanded ? '收起' : '展开全部更新';

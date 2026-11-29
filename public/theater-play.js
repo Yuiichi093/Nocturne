@@ -88,6 +88,30 @@
     }
   }
 
+  // 生成完只想看到新剧情的第一行，而不是被顶到选项上面去。
+  // 找到最后一段旁白，把它滚到视口顶部；找不到就退回贴底。
+  function scrollToLatestNarration() {
+    const story = $('story');
+
+    if (!story) return;
+
+    const blocks = story.querySelectorAll('.narration-block');
+    const target = blocks[blocks.length - 1];
+
+    if (!target || typeof target.scrollIntoView !== 'function') {
+      scrollToBottom();
+      return;
+    }
+
+    // block: 'start' 让这一段的第一行贴着顶部出现；行为交给 CSS 的 scroll-behavior
+    try {
+      target.scrollIntoView({ block: 'start', inline: 'nearest' });
+    } catch (e) {
+      const scroller = document.scrollingElement || document.documentElement;
+      if (scroller) scroller.scrollTop += target.getBoundingClientRect().top - 8;
+    }
+  }
+
   // 加载失败时就地给提示 + 重试，别让页面永远停在「加载中...」
   function showStoryError(message, onRetry) {
     const story = $('story');
@@ -431,6 +455,8 @@
     const block = document.createElement('div');
     block.className = 'image-block';
     block.dataset.messageId = String(id);
+    // 相册里的「回到那一幕」用它定位
+    block.dataset.imageId = String(id);
 
     if (hidden) block.classList.add('image-block-hidden');
 
@@ -1003,6 +1029,110 @@
     const notice = document.getElementById('drawingNotice');
     if (notice) notice.remove();
   }
+
+  // 相册：这个剧场画过的图都在 messages 里（role='narrator' 且带 image_url）。
+  // 隐藏掉的也算，相册里只是标一下，点开还能看。
+  function renderAlbum() {
+    const box = $('albumContent');
+
+    if (!box) return;
+
+    const shots = messages.filter((row) => row.image_url);
+
+    if (!shots.length) {
+      box.innerHTML = '<div class="album-empty">这个剧场还没画过图。</div>';
+      return;
+    }
+
+    box.innerHTML = '';
+
+    // 新的排前面，最近画的先看到
+    shots.slice().reverse().forEach((row) => {
+      const meta = imageMetaOf(row);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'album-item';
+      card.dataset.albumId = String(row.id);
+
+      const img = document.createElement('img');
+      img.src = String(row.image_url);
+      img.alt = row.content || '插画';
+      img.loading = 'lazy';
+      card.appendChild(img);
+
+      if (meta.hidden) {
+        const tag = document.createElement('span');
+        tag.className = 'album-badge';
+        tag.textContent = '已隐藏';
+        card.appendChild(tag);
+      }
+
+      box.appendChild(card);
+    });
+  }
+
+  // 点相册里的图：放大看，顺手给保存 / 定位两个按钮
+  function openAlbumImage(id) {
+    const row = messages.find((item) => Number(item.id) === Number(id));
+
+    if (!row) return;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'album-viewer';
+    overlay.id = 'albumViewer';
+
+    const close = () => overlay.remove();
+
+    const img = document.createElement('img');
+    img.src = String(row.image_url);
+    img.alt = row.content || '插画';
+    overlay.appendChild(img);
+
+    const bar = document.createElement('div');
+    bar.className = 'album-viewer-bar';
+
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.textContent = '保存这张';
+    save.addEventListener('click', (event) => {
+      event.stopPropagation();
+      close();
+      openImage(String(row.image_url));
+    });
+
+    const locate = document.createElement('button');
+    locate.type = 'button';
+    locate.textContent = '回到那一幕';
+    locate.addEventListener('click', (event) => {
+      event.stopPropagation();
+      close();
+      closeSheets();
+
+      const block = document.querySelector('[data-image-id="' + Number(row.id) + '"]');
+
+      if (block && typeof block.scrollIntoView === 'function') {
+        block.scrollIntoView({ block: 'center' });
+      } else {
+        alert('那一幕在更早的位置，往上翻找找');
+      }
+    });
+
+    bar.appendChild(save);
+    bar.appendChild(locate);
+    overlay.appendChild(bar);
+
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) close();
+    });
+
+    document.body.appendChild(overlay);
+  }
+
+  document.addEventListener('click', (event) => {
+    const item = event.target.closest && event.target.closest('[data-album-id]');
+
+    if (item) openAlbumImage(item.dataset.albumId);
+  });
 
   function openImage(url) {
     if (!url) return;
@@ -1662,6 +1792,9 @@
       }
 
       await loadMessages();
+
+      // 刚生成的这段滚到顶部，先看到新的第一行剧情
+      scrollToLatestNarration();
     } catch (error) {
       alert('生成失败：' + error.message);
     } finally {
@@ -2109,6 +2242,10 @@
 
       if (button.dataset.panel === 'chapters') {
         renderChapters();
+      }
+
+      if (button.dataset.panel === 'album') {
+        renderAlbum();
       }
     });
   });

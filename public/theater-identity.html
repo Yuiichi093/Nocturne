@@ -1101,7 +1101,10 @@
 
         name = item.name;
         role = '用户设定';
-        desc = item.bio || item.persona || '';
+        // 人设内容才是她真正写的大段设定，简介只是一句话，优先带上人设
+        desc = item.persona
+          ? (item.bio ? item.bio + '\n\n' + item.persona : item.persona)
+          : (item.bio || '');
       } else {
         item = world.characters.find(
           (entry) => Number(entry.id) === Number(id)

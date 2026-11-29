@@ -199,6 +199,11 @@ function register(app, db) {
       return '平台说额度不够：' + text.slice(0, 120);
     }
 
+    // 参考图被平台无视/拒收时常见的说法，翻译成人话
+    if (/unknown (parameter|field)|unrecognized|unexpected (keyword|parameter)|invalid.*image|not support/i.test(text)) {
+      return '这个模型不认图里的内容（可能不支持带参考图），只按文字画了';
+    }
+
     return text ? '生图接口报错：' + text.slice(0, 160) : '';
   }
 
@@ -466,6 +471,60 @@ function register(app, db) {
     }
 
     throw new Error(lastError || '参考图这条路没走通');
+  }
+
+  // 有参考图时，某些平台（典型是 nai-diffusion 这类）不认 image_url，
+  // 直接把参考图原样拼成一张图回来，看着「出了图」其实跟我们没关系。
+  // 这里只看图片自身的像素宽度：它正好等于某张参考图的宽度（或几张宽度之和），
+  // 就基本可以肯定平台把参考图当成品返回了。
+  function looksLikeReferenceSheet(filePath, refs) {
+    let head;
+
+    try {
+      const fd = fs.openSync(filePath, 'r');
+      head = Buffer.alloc(64);
+      fs.readSync(fd, head, 0, 64, 0);
+      fs.closeSync(fd);
+    } catch (e) {
+      return false;
+    }
+
+    // 只认 PNG / JPEG / WEBP 的常见写法，认不出就当没有
+    let width = 0;
+
+    if (head.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+      width = head.readUInt32BE(16);
+    } else if (head.slice(0, 4).toString('hex') === '52494646') {
+      // WEBP: RIFF....WEBP
+      const chunk = head.slice(12, 16).toString('ascii');
+      if (chunk === 'VP8X') width = 1 + head.readUIntLE(24, 3);
+    } else if (head[0] === 0xff && head[1] === 0xd8) {
+      // JPEG：扫段找 SOF
+      return false;
+    }
+
+    if (!width) return false;
+
+    const widths = refs.map((ref) => {
+      try {
+        const fd = fs.openSync(ref.file, 'r');
+        const buf = Buffer.alloc(32);
+        fs.readSync(fd, buf, 0, 32, 0);
+        fs.closeSync(fd);
+        if (buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+          return buf.readUInt32BE(16);
+        }
+        return 0;
+      } catch (e) {
+        return 0;
+      }
+    }).filter(Boolean);
+
+    if (!widths.length) return false;
+
+    if (widths.includes(width)) return true;
+
+    return widths.reduce((sum, w) => sum + w, 0) === width;
   }
 
   // 平台一次只收一张图时，没法把多张真拼成一张（这里不带图像编码依赖），
@@ -947,6 +1006,15 @@ function register(app, db) {
             size,
             refs
           );
+
+          // 平台说「成功」，回来的却是参考图拼板：那就是压根没看参考图
+          const localPath = /^\/uploads\//.test(taskResult.url)
+            ? path.join(uploadDir(), path.basename(taskResult.url))
+            : '';
+
+          if (localPath && refs.length && looksLikeReferenceSheet(localPath, refs)) {
+            throw new Error('平台把参考图原样当成品返回了，说明这个模型不会读参考图');
+          }
 
           return res.json({ ok: true, url: taskResult.url, with_reference: true });
         } catch (e) {

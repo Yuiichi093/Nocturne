@@ -275,9 +275,31 @@ app.post('/api/models', (req, res) => {
   const api_key = cleanText(body.api_key);
   const model = cleanText(body.model);
 
-  if (!name || !base_url || !api_key || !model) {
+  if (!name || !base_url || !model) {
     return res.status(400).json({
-      error: '名称、Base URL、API Key、模型名都必须填写'
+      error: '名称、Base URL、模型名都必须填写'
+    });
+  }
+
+  // 同一个站点的 Key 只填一次：新模型选了已有站点、Key 留空时，
+  // 直接沿用这个站点上任意一条已存的 Key，不用再输入一遍
+  let finalKey = api_key;
+
+  if (!finalKey) {
+    const sameSite = db.prepare(`
+      SELECT api_key FROM model_profiles
+      WHERE RTRIM(base_url, '/') = ?
+        AND api_key <> ''
+      ORDER BY id DESC
+      LIMIT 1
+    `).get(base_url.replace(/\/+$/, ''));
+
+    finalKey = sameSite ? sameSite.api_key : '';
+  }
+
+  if (!finalKey) {
+    return res.status(400).json({
+      error: '这是新站点，API Key 必须填写'
     });
   }
 
@@ -301,7 +323,7 @@ app.post('/api/models', (req, res) => {
     name,
     'openai',
     base_url,
-    api_key,
+    finalKey,
     model,
     extra_headers,
     Number(body.temperature ?? 0.8),

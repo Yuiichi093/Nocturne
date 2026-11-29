@@ -195,13 +195,18 @@
     </div>
 
     <div class="field">
-      <label>Base URL</label>
-      <input id="base_url" placeholder="https://api.example.com/v1" required>
+      <label>站点（Base URL + Key 只填一次，换模型自动带上）</label>
+      <select id="siteSelect"></select>
     </div>
 
-    <div class="field">
-      <label>API Key</label>
-      <input id="api_key" type="password" placeholder="sk-..." required>
+    <div class="field" id="newSiteBox">
+      <label>新站点 Base URL</label>
+      <input id="base_url" placeholder="https://api.example.com/v1">
+    </div>
+
+    <div class="field" id="newKeyBox">
+      <label>新站点 API Key（已保存的站点不用再填）</label>
+      <input id="api_key" type="password" placeholder="sk-...">
     </div>
 
     <div class="field">
@@ -312,10 +317,60 @@
       return data;
     }
 
+    // 同一个站点的 URL / Key 只填一次，之后换模型直接选站点
+    let savedRows = [];
+
+    function siteKey(row) {
+      return String(row.base_url || '').trim().replace(/\/+$/, '');
+    }
+
+    function renderSites() {
+      const select = $('siteSelect');
+
+      if (!select) return;
+
+      const sites = [];
+
+      savedRows.forEach((row) => {
+        const key = siteKey(row);
+        if (!key) return;
+        if (!sites.some((site) => site.url === key)) {
+          sites.push({ url: key, label: row.name });
+        }
+      });
+
+      const current = select.value;
+
+      select.innerHTML = '<option value="__new">＋ 新站点（下面填 URL 和 Key）</option>' +
+        sites.map((site) => (
+          '<option value="' + escapeHtml(site.url) + '">' +
+          escapeHtml(site.label) + ' · ' + escapeHtml(site.url) + '</option>'
+        )).join('');
+
+      if (current && [...select.options].some((option) => option.value === current)) {
+        select.value = current;
+      }
+
+      syncSiteBoxes();
+    }
+
+    // 选了已有站点就不用再填 URL / Key
+    function syncSiteBoxes() {
+      const isNew = $('siteSelect').value === '__new';
+
+      $('newSiteBox').style.display = isNew ? '' : 'none';
+      $('newKeyBox').style.display = isNew ? '' : 'none';
+
+      $('base_url').required = isNew;
+      $('api_key').required = isNew;
+    }
+
     async function loadModels() {
       try {
         const rows = await api('/api/models');
 
+        savedRows = rows;
+        renderSites();
         renderRoleSummary(rows);
 
         if (!rows.length) {
@@ -356,10 +411,15 @@
     $('modelForm').addEventListener('submit', async (event) => {
       event.preventDefault();
 
+      const chosenSite = $('siteSelect').value;
+
       const payload = {
         name: $('name').value.trim(),
-        base_url: $('base_url').value.trim(),
-        api_key: $('api_key').value.trim(),
+        // 选了已有站点：URL 直接用站点的，Key 留空让后端沿用同一个站点的 Key
+        base_url: chosenSite === '__new'
+          ? $('base_url').value.trim()
+          : chosenSite,
+        api_key: chosenSite === '__new' ? $('api_key').value.trim() : '',
         model: $('model').value.trim(),
         extra_headers: $('extra_headers').value.trim() || '{}',
         temperature: Number($('temperature').value || 0.8),
@@ -379,6 +439,8 @@
         });
         setStatus('已保存。建议点列表里的「测试」确认一下。');
         $('modelForm').reset();
+        $('siteSelect').value = '__new';
+        syncSiteBoxes();
         $('temperature').value = '0.8';
         $('max_tokens').value = '2048';
         $('stream').checked = true;
@@ -387,6 +449,8 @@
         setStatus('保存失败：' + error.message);
       }
     });
+
+    $('siteSelect').addEventListener('change', syncSiteBoxes);
 
     $('resetBtn').addEventListener('click', () => {
       $('modelForm').reset();
