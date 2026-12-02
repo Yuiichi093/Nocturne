@@ -269,6 +269,8 @@ addColumnIfMissing('model_profiles', 'single_image', 'INTEGER NOT NULL DEFAULT 0
 // 收藏与归类：favorite 1=已收藏；folder 是她自己写的文件夹名（空=不归类）
 addColumnIfMissing('model_profiles', 'favorite', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('model_profiles', 'folder', "TEXT NOT NULL DEFAULT ''");
+// 站点自定义名：同一个站点的模型各自存一份，取第一条非空的显示
+addColumnIfMissing('model_profiles', 'site_name', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('characters', 'ref_image', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('user_personas', 'ref_image', "TEXT NOT NULL DEFAULT ''");
 

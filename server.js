@@ -260,6 +260,7 @@ app.get('/api/models', (req, res) => {
       is_image,
       favorite,
       folder,
+      site_name,
       created_at,
       CASE WHEN api_key <> '' THEN 1 ELSE 0 END AS has_key
     FROM model_profiles
@@ -369,6 +370,20 @@ app.put('/api/models/:id', (req, res) => {
   if (body.is_image !== undefined) {
     db.prepare('UPDATE model_profiles SET is_image = ? WHERE id = ?')
       .run(body.is_image ? 1 : 0, row.id);
+  }
+
+  // 改名：收藏区里同名的一堆认不出来，得能自己改
+  if (body.name !== undefined && cleanText(body.name)) {
+    db.prepare('UPDATE model_profiles SET name = ? WHERE id = ?')
+      .run(cleanText(body.name).slice(0, 40), row.id);
+  }
+
+  if (body.site_name !== undefined) {
+    // 站点名整组一起改：同一个 base_url 的模型都更新，省得只改了一条
+    db.prepare(`
+      UPDATE model_profiles SET site_name = ?
+      WHERE RTRIM(base_url, '/') = RTRIM(?, '/')
+    `).run(cleanText(body.site_name).slice(0, 40), row.base_url);
   }
 
   if (body.favorite !== undefined) {

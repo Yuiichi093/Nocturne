@@ -290,6 +290,45 @@
     .site-body { padding: 0 14px 6px; border-top: 1px solid var(--line); }
 
     .site-body .model-item { padding: 12px 0; }
+
+    .pill-name {
+      display: block;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .pill-model {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.3;
+      word-break: break-all;
+    }
+
+    .pill.on .pill-model { color: rgba(255, 255, 255, 0.65); }
+
+    .site-row {
+      display: flex;
+      align-items: stretch;
+    }
+
+    .site-row .site-head {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .site-rename {
+      flex: 0 0 auto;
+      align-self: center;
+      margin-right: 10px;
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+    }
   </style>
 </head>
 <body>
@@ -432,9 +471,13 @@
         box.innerHTML = list.map((row) => {
           const on = current[key] && Number(current[key].id) === Number(row.id);
 
+          // 名字下面带一行模型名：一串同名「果酱」光看名字分不出来
           return '<button class="pill' + (on ? ' on' : '') + '" type="button"' +
             ' data-use="' + row.id + '" data-role="' + key + '">' +
-            escapeHtml(row.name) + (on ? ' · 在用' : '') + '</button>';
+            '<span class="pill-name">' + escapeHtml(row.name) +
+            (on ? ' · 在用' : '') + '</span>' +
+            '<span class="pill-model">' + escapeHtml(row.model || '') + '</span>' +
+            '</button>';
         }).join('');
       });
 
@@ -490,11 +533,15 @@
         let site = sites.filter((item) => item.url === url)[0];
 
         if (!site) {
-          site = { url: url, rows: [] };
+          site = { url: url, rows: [], name: '' };
           sites.push(site);
         }
 
         site.rows.push(row);
+
+        if (!site.name && String(row.site_name || '').trim()) {
+          site.name = String(row.site_name).trim();
+        }
       });
 
       box.innerHTML = sites.map((site) => {
@@ -523,6 +570,7 @@
             ' data-vision="' + row.id + '" data-on="' + (row.is_vision ? 1 : 0) + '">看图</button>' +
             '<button class="ghost' + (row.is_image ? ' on' : '') + '" type="button"' +
             ' data-image="' + row.id + '" data-on="' + (row.is_image ? 1 : 0) + '">生图</button>' +
+            '<button class="ghost" type="button" data-rename="' + row.id + '">改名</button>' +
             '<button class="ghost" type="button" data-folder="' + row.id + '">文件夹</button>' +
             (row.has_key ? '' : '<button class="ghost key" type="button" data-key="' + row.id + '">补填 Key</button>') +
             '<button class="ghost" type="button" data-delete="' + row.id + '">删除</button>' +
@@ -530,12 +578,15 @@
         }).join('');
 
         return '<div class="site' + (open ? ' open' : '') + '">' +
+          '<div class="site-row">' +
           '<button class="site-head" type="button" data-site="' + escapeHtml(site.url) + '">' +
-          '<span class="site-name">' + escapeHtml(site.rows[0].name) + '</span>' +
+          '<span class="site-name">' + escapeHtml(site.name || site.rows[0].name) + '</span>' +
           '<span class="site-url">' + escapeHtml(site.url) + '</span>' +
           '<span class="site-count">' + site.rows.length + ' 个模型</span>' +
           '<span class="site-caret">' + (open ? '⌄' : '›') + '</span>' +
           '</button>' +
+          '<button class="site-rename" type="button" data-sitename="' + escapeHtml(site.url) + '">改名</button>' +
+          '</div>' +
           (open ? '<div class="site-body">' + items + '</div>' : '') +
           '</div>';
       }).join('');
@@ -750,7 +801,31 @@
       const useId = event.target.dataset.use;
       const favId = event.target.dataset.fav;
       const folderId = event.target.dataset.folder;
+      const renameId = event.target.dataset.rename;
       const siteId = event.target.dataset.site;
+      const siteNameId = event.target.dataset.sitename;
+
+      // 站点改名：这家站点下所有模型一起改
+      if (siteNameId) {
+        const site = savedRows.filter((item) => siteKey(item) === siteNameId)[0];
+        const current = (site && site.site_name) || (site && site.name) || '';
+        const name = prompt('这个站点叫什么？', current);
+
+        if (name === null || !name.trim()) return;
+
+        try {
+          await api('/api/models/' + site.id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ site_name: name.trim() })
+          });
+          setStatus('站点改好了：' + name.trim());
+          await loadModels();
+        } catch (error) {
+          setStatus('改名失败：' + error.message);
+        }
+        return;
+      }
 
       // 点站点标题：展开 / 收起这家的模型
       if (siteId !== undefined) {
@@ -779,6 +854,27 @@
           await loadModels();
         } catch (error) {
           setStatus('收藏失败：' + error.message);
+        }
+        return;
+      }
+
+      // 改名：收藏区里同名的一堆认不出来
+      if (renameId) {
+        const row = savedRows.filter((item) => String(item.id) === String(renameId))[0];
+        const name = prompt('改成什么名字？', row ? row.name : '');
+
+        if (name === null || !name.trim()) return;
+
+        try {
+          await api('/api/models/' + renameId, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name.trim() })
+          });
+          setStatus('改好了：' + name.trim());
+          await loadModels();
+        } catch (error) {
+          setStatus('改名失败：' + error.message);
         }
         return;
       }
