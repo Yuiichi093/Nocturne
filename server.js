@@ -258,10 +258,12 @@ app.get('/api/models', (req, res) => {
       is_default,
       is_vision,
       is_image,
+      favorite,
+      folder,
       created_at,
       CASE WHEN api_key <> '' THEN 1 ELSE 0 END AS has_key
     FROM model_profiles
-    ORDER BY is_default DESC, id DESC
+    ORDER BY favorite DESC, is_default DESC, id DESC
   `).all();
 
   res.json(rows);
@@ -367,6 +369,16 @@ app.put('/api/models/:id', (req, res) => {
   if (body.is_image !== undefined) {
     db.prepare('UPDATE model_profiles SET is_image = ? WHERE id = ?')
       .run(body.is_image ? 1 : 0, row.id);
+  }
+
+  if (body.favorite !== undefined) {
+    db.prepare('UPDATE model_profiles SET favorite = ? WHERE id = ?')
+      .run(body.favorite ? 1 : 0, row.id);
+  }
+
+  if (body.folder !== undefined) {
+    db.prepare('UPDATE model_profiles SET folder = ? WHERE id = ?')
+      .run(cleanText(body.folder).slice(0, 40), row.id);
   }
 
   if (body.is_default !== undefined) {

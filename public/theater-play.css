@@ -1148,3 +1148,44 @@ html[data-theme="dark"] .bottom-nav {
 body .story {
   padding-bottom: calc(110px + var(--safe));
 }
+
+/* 弹窗开着时别让背景跟着键盘一起滚（否则收起键盘会跳回很上面） */
+body.sheet-open {
+  overflow: hidden;
+}
+
+/* 换对话模型面板：收藏 → 文件夹 → 其他 */
+.model-pick {
+  display: grid;
+  gap: 6px;
+}
+
+.model-pick-title {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.model-pick-title:first-child {
+  margin-top: 0;
+}
+
+.model-choice {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  word-break: break-all;
+}
+
+.model-choice.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}

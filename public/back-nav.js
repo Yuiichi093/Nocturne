@@ -121,11 +121,25 @@
     var pos = data.list.indexOf(current);
     var changed = false;
 
-    if (pos >= 0) {
-      // 已经在序列里：说明是后退/前进回来的，把指针对齐就行
-      if (data.index !== pos) {
-        data.index = pos;
-        changed = true;
+    // 注意：上面这版对「A -> B -> A -> B」会错。
+    // 第二次进 B 时 B 已经在序列里，指针被对齐到旧的 B，
+    // 于是返回键跳回「上一次去 B 之前」，而不是刚才那页。
+    // 现在改成：只有紧接着的前一格是当前位置，才认为是后退/前进回来；
+    // 否则一律当新页面追加，并截掉当前位置之后的分支。
+    if (pos >= 0 && pos === data.index - 1) {
+      data.index = pos;
+      changed = true;
+    } else if (pos >= 0) {
+      var keep = data.index + 1;
+      data.list = data.list.slice(0, keep);
+      data.list.push(current);
+      data.index = data.list.length - 1;
+      changed = true;
+
+      if (data.list.length > MAX) {
+        var dropOld = data.list.length - MAX;
+        data.list = data.list.slice(dropOld);
+        data.index -= dropOld;
       }
     } else {
       // 新页面：截掉当前位置之后的分支，追加到末尾

@@ -1106,3 +1106,44 @@ body.chat-avatar-square .header-avatar img {
 .lean-preset:disabled {
   opacity: .55;
 }
+
+/* 聊天设置里的「换对话模型」列表 */
+.model-pick {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 12px;
+}
+
+.model-pick[hidden] {
+  display: none;
+}
+
+.model-pick-title {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.model-pick-title:first-child {
+  margin-top: 0;
+}
+
+.model-choice {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  word-break: break-all;
+}
+
+.model-choice.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}

@@ -1565,19 +1565,43 @@
       '规则：' + (script.rules || '无');
   }
 
+  // 键盘弹出时浏览器会重排视口，页面会被拽到很早的位置。
+  // 弹窗打开期间锁住当前滚动位置，收起后再放开——不跟键盘抢。
+  let sheetScrollLock = 0;
+
+  function lockSheetScroll() {
+    if (sheetScrollLock) return;
+    sheetScrollLock = window.scrollY || window.pageYOffset || 0;
+    document.body.classList.add('sheet-open');
+  }
+
+  function unlockSheetScroll() {
+    if (!sheetScrollLock) return;
+    const back = sheetScrollLock;
+    sheetScrollLock = 0;
+    document.body.classList.remove('sheet-open');
+    // 放开的同一帧把位置写回去，不要平滑滚动
+    window.scrollTo(0, back);
+  }
+
   function openSheet(id) {
     closeSheets();
     const sheet = $(id);
     if (!sheet) return;
+    lockSheetScroll();
     sheet.classList.add('open');
     $('sheetBackdrop').classList.add('open');
   }
 
   function closeSheets() {
+    const anyOpen = document.querySelectorAll('.sheet.open').length > 0;
+
     document.querySelectorAll('.sheet.open').forEach((sheet) => {
       sheet.classList.remove('open');
     });
     $('sheetBackdrop').classList.remove('open');
+
+    if (anyOpen) unlockSheetScroll();
   }
 
   // 换一批选项：只重新生成选项，旁白不动，旧版本留着
@@ -2097,6 +2121,121 @@
   $('moreBtn').addEventListener('click', () => {
     openSheet('moreSheet');
   });
+
+  // 换对话模型：先看收藏的，再按文件夹分组，点一下立刻切换
+  $('modelBtn').addEventListener('click', () => {
+    openSheet('modelSheet');
+    loadModelChoices();
+  });
+
+  async function loadModelChoices() {
+    const box = $('modelSheetBody');
+
+    if (!box) return;
+
+    box.textContent = '读取中…';
+
+    try {
+      const response = await fetch('/api/models');
+      const rows = await response.json().catch(() => []);
+
+      if (!response.ok || !Array.isArray(rows)) {
+        throw new Error('读不到模型列表');
+      }
+
+      // 只列能当对话用的（生图模型不会写剧情）
+      const chatRows = rows.filter((row) => !row.is_image);
+      const current = chatRows.filter((row) => row.is_default)[0] ||
+        chatRows[0];
+
+      if (!chatRows.length) {
+        box.textContent = '还没有对话模型，去「模型 API」加一个。';
+        return;
+      }
+
+      box.innerHTML = '';
+
+      const group = document.createElement('div');
+      group.className = 'model-pick';
+
+      const favs = chatRows.filter((row) => row.favorite);
+
+      if (favs.length) {
+        const title = document.createElement('div');
+        title.className = 'model-pick-title';
+        title.textContent = '收藏';
+        group.appendChild(title);
+        favs.forEach((row) => group.appendChild(modelChoice(row, current)));
+      }
+
+      const folders = [];
+
+      chatRows.forEach((row) => {
+        const name = String(row.folder || '').trim();
+        if (!name || folders.indexOf(name) >= 0) return;
+        folders.push(name);
+      });
+
+      folders.forEach((name) => {
+        const title = document.createElement('div');
+        title.className = 'model-pick-title';
+        title.textContent = name;
+        group.appendChild(title);
+
+        chatRows
+          .filter((row) => String(row.folder || '').trim() === name)
+          .forEach((row) => group.appendChild(modelChoice(row, current)));
+      });
+
+      const rest = chatRows.filter((row) => (
+        !row.favorite && !String(row.folder || '').trim()
+      ));
+
+      if (rest.length) {
+        const title = document.createElement('div');
+        title.className = 'model-pick-title';
+        title.textContent = favs.length || folders.length ? '其他' : '全部模型';
+        group.appendChild(title);
+        rest.forEach((row) => group.appendChild(modelChoice(row, current)));
+      }
+
+      box.appendChild(group);
+    } catch (error) {
+      box.textContent = '读取失败：' + error.message;
+    }
+  }
+
+  function modelChoice(row, current) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'model-choice' +
+      (current && Number(current.id) === Number(row.id) ? ' on' : '');
+    button.textContent = row.name + (row.model ? ' · ' + row.model : '');
+    button.dataset.modelId = String(row.id);
+
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+
+      try {
+        const response = await fetch('/api/models/' + row.id, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_default: 1, is_image: 0 })
+        });
+
+        if (!response.ok) {
+          throw new Error('切换失败');
+        }
+
+        closeSheets();
+      } catch (error) {
+        button.disabled = false;
+        alert('切换失败：' + error.message);
+      }
+    });
+
+    return button;
+  }
 
   $('backBtn').addEventListener('click', () => {
     window.nocturneBack();

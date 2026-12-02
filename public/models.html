@@ -177,17 +177,157 @@
       white-space: pre-wrap;
       word-break: break-all;
     }
+
+    /* ---------- 站点列表 / 收藏 ---------- */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .section-head h2 { margin: 0; }
+
+    .ghost.small { padding: 6px 12px; font-size: 12px; }
+
+    .roles {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .role-col {
+      padding: 10px;
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.035);
+    }
+
+    .role-tag {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+
+    .role-body { display: grid; gap: 6px; }
+
+    .pill {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 1.35;
+      text-align: left;
+      word-break: break-all;
+    }
+
+    .pill.on {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .pill.small { font-size: 11px; padding: 6px 9px; }
+
+    .dim { color: var(--muted); font-size: 12px; }
+
+    .folders { display: grid; gap: 10px; margin-top: 12px; }
+
+    .folder {
+      padding: 10px 12px;
+      border: 1px dashed var(--line);
+      border-radius: 14px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .folder-name { font-size: 12px; font-weight: 600; }
+
+    .site-list { display: grid; gap: 10px; }
+
+    .site {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .site-head {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-areas: "name caret" "url caret";
+      gap: 2px 8px;
+      width: 100%;
+      padding: 12px 14px;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+    }
+
+    .site-name { grid-area: name; font-size: 14px; font-weight: 600; }
+
+    .site-url {
+      grid-area: url;
+      color: var(--muted);
+      font-size: 11px;
+      word-break: break-all;
+    }
+
+    .site-count { display: none; }
+
+    .site-caret {
+      grid-area: caret;
+      align-self: center;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .site-body { padding: 0 14px 6px; border-top: 1px solid var(--line); }
+
+    .site-body .model-item { padding: 12px 0; }
   </style>
 </head>
 <body>
   <a href="/" onclick="event.preventDefault(); nocturneBack()">← 返回</a>
   <h1>模型 API</h1>
-  <p class="sub">
-    先支持 OpenAI 兼容格式。Base URL 一般填到 <code>/v1</code> 结尾，测试会消耗少量 token。
-  </p>
 
-  <form class="card" id="modelForm">
-    <h2>添加模型配置</h2>
+  <!-- 最上面：收藏的模型，按用途分三组 -->
+  <section class="card" id="favCard">
+    <h2>收藏的模型</h2>
+    <div class="roles">
+      <div class="role-col" data-role="text">
+        <span class="role-tag">文字</span>
+        <div class="role-body" id="favText">—</div>
+      </div>
+      <div class="role-col" data-role="vision">
+        <span class="role-tag">看图</span>
+        <div class="role-body" id="favVision">—</div>
+      </div>
+      <div class="role-col" data-role="image">
+        <span class="role-tag">生图</span>
+        <div class="role-body" id="favImage">—</div>
+      </div>
+    </div>
+    <div class="folders" id="favFolders"></div>
+  </section>
+
+  <!-- 站点：一行一个，点进去看这家的模型 -->
+  <section class="card">
+    <div class="section-head">
+      <h2>站点</h2>
+      <button class="ghost small" id="toggleAddBtn" type="button">＋ 添加</button>
+    </div>
+    <div id="siteList" class="site-list">加载中...</div>
+  </section>
+
+  <!-- 添加：默认收起，点「＋ 添加」才出来 -->
+  <form class="card" id="modelForm" hidden>
+    <h2>添加模型</h2>
 
     <div class="field">
       <label>名称</label>
@@ -259,40 +399,146 @@
     <div id="status">等待操作。</div>
   </form>
 
-  <div class="card">
-    <h2>已保存的模型</h2>
-    <div class="role-summary" id="roleSummary"></div>
-    <div id="modelList">加载中...</div>
-  </div>
-
   <script>
     const $ = (id) => document.getElementById(id);
 
-    // 一眼看清哪个模型负责什么，省得猜「我刚才把哪个设成默认了」
-    function renderRoleSummary(rows) {
-      const box = $('roleSummary');
+    // 最上面那三组：文字 / 看图 / 生图，各显示当前在用的那一个
+    function renderFavorites(rows) {
+      const pick = (test) => rows.filter(test)[0];
+
+      const groups = {
+        favText: rows.filter((row) => row.favorite && !row.is_image && !row.is_vision),
+        favVision: rows.filter((row) => row.favorite && row.is_vision),
+        favImage: rows.filter((row) => row.favorite && row.is_image)
+      };
+
+      const current = {
+        favText: pick((row) => row.is_default) || pick((row) => !row.is_image),
+        favVision: pick((row) => row.is_vision),
+        favImage: pick((row) => row.is_image)
+      };
+
+      Object.keys(groups).forEach((key) => {
+        const box = $(key);
+        if (!box) return;
+
+        const list = groups[key];
+
+        if (!list.length) {
+          box.innerHTML = '<span class="dim">还没有收藏</span>';
+          return;
+        }
+
+        box.innerHTML = list.map((row) => {
+          const on = current[key] && Number(current[key].id) === Number(row.id);
+
+          return '<button class="pill' + (on ? ' on' : '') + '" type="button"' +
+            ' data-use="' + row.id + '" data-role="' + key + '">' +
+            escapeHtml(row.name) + (on ? ' · 在用' : '') + '</button>';
+        }).join('');
+      });
+
+      // 文件夹：她自己起的名字，里面放收藏的模型
+      const folderBox = $('favFolders');
+
+      if (!folderBox) return;
+
+      const names = [];
+
+      rows.forEach((row) => {
+        const name = String(row.folder || '').trim();
+        if (row.favorite && name && names.indexOf(name) < 0) names.push(name);
+      });
+
+      if (!names.length) {
+        folderBox.innerHTML = '';
+        return;
+      }
+
+      folderBox.innerHTML = names.map((name) => {
+        const list = rows.filter((row) => row.favorite && String(row.folder || '').trim() === name);
+
+        return '<div class="folder">' +
+          '<div class="folder-name">' + escapeHtml(name) + '</div>' +
+          list.map((row) => (
+            '<button class="pill small" type="button" data-use="' + row.id + '">' +
+            escapeHtml(row.name) + '</button>'
+          )).join('') +
+          '</div>';
+      }).join('');
+    }
+
+    // 站点一行一个：名字 + 该站模型数，点开才展开这家的模型
+    const openSites = {};
+
+    function renderSiteList(rows) {
+      const box = $('siteList');
 
       if (!box) return;
 
       if (!rows.length) {
-        box.textContent = '';
+        box.innerHTML = '<p class="sub">还没有任何站点。点右上「＋ 添加」加上第一个。</p>';
         return;
       }
 
-      const byName = (row) => '<b>' + escapeHtml(row.name) + '</b>';
-      const pick = (test) => rows.filter(test)[0];
+      const sites = [];
 
-      const chat = pick((row) => row.is_default) || rows[0];
-      const vision = pick((row) => row.is_vision);
-      const image = pick((row) => row.is_image);
+      rows.forEach((row) => {
+        const url = siteKey(row);
+        if (!url) return;
 
-      const lines = [
-        '文字与思考：' + (chat ? byName(chat) : '没设，会乱用'),
-        '看图：' + (vision ? byName(vision) : '没设，发图片时不会读图'),
-        '生图：' + (image ? byName(image) : '没设，画不了图')
-      ];
+        let site = sites.filter((item) => item.url === url)[0];
 
-      box.innerHTML = lines.join('<br>');
+        if (!site) {
+          site = { url: url, rows: [] };
+          sites.push(site);
+        }
+
+        site.rows.push(row);
+      });
+
+      box.innerHTML = sites.map((site) => {
+        const open = openSites[site.url] === true;
+
+        const items = site.rows.map((row) => {
+          const tags = [];
+          if (row.is_default) tags.push('文字');
+          if (row.is_vision) tags.push('看图');
+          if (row.is_image) tags.push('生图');
+          if (row.favorite) tags.push('收藏');
+
+          return '<div class="model-item">' +
+            '<div class="model-top"><div>' +
+            '<div class="model-name">' + escapeHtml(row.name) + '</div>' +
+            '<div class="model-meta">' + escapeHtml(row.model) +
+            (tags.length ? ' · ' + tags.join(' / ') : '') + '</div>' +
+            '</div></div>' +
+            '<div class="item-actions">' +
+            '<button class="ghost" type="button" data-use="' + row.id + '">调用</button>' +
+            '<button class="ghost' + (row.favorite ? ' on' : '') + '" type="button"' +
+            ' data-fav="' + row.id + '" data-on="' + (row.favorite ? 1 : 0) + '">' +
+            (row.favorite ? '取消收藏' : '收藏') + '</button>' +
+            '<button class="ghost" type="button" data-test="' + row.id + '">测试</button>' +
+            '<button class="ghost' + (row.is_vision ? ' on' : '') + '" type="button"' +
+            ' data-vision="' + row.id + '" data-on="' + (row.is_vision ? 1 : 0) + '">看图</button>' +
+            '<button class="ghost' + (row.is_image ? ' on' : '') + '" type="button"' +
+            ' data-image="' + row.id + '" data-on="' + (row.is_image ? 1 : 0) + '">生图</button>' +
+            '<button class="ghost" type="button" data-folder="' + row.id + '">文件夹</button>' +
+            (row.has_key ? '' : '<button class="ghost key" type="button" data-key="' + row.id + '">补填 Key</button>') +
+            '<button class="ghost" type="button" data-delete="' + row.id + '">删除</button>' +
+            '</div></div>';
+        }).join('');
+
+        return '<div class="site' + (open ? ' open' : '') + '">' +
+          '<button class="site-head" type="button" data-site="' + escapeHtml(site.url) + '">' +
+          '<span class="site-name">' + escapeHtml(site.rows[0].name) + '</span>' +
+          '<span class="site-url">' + escapeHtml(site.url) + '</span>' +
+          '<span class="site-count">' + site.rows.length + ' 个模型</span>' +
+          '<span class="site-caret">' + (open ? '⌄' : '›') + '</span>' +
+          '</button>' +
+          (open ? '<div class="site-body">' + items + '</div>' : '') +
+          '</div>';
+      }).join('');
     }
 
     function escapeHtml(text) {
@@ -371,40 +617,11 @@
 
         savedRows = rows;
         renderSites();
-        renderRoleSummary(rows);
-
-        if (!rows.length) {
-          $('modelList').innerHTML = '<p class="sub">还没有模型配置。</p>';
-          return;
-        }
-
-        $('modelList').innerHTML = rows.map((row) => `
-          <div class="model-item">
-            <div class="model-top">
-              <div>
-                <div class="model-name">${escapeHtml(row.name)}</div>
-                <div class="model-meta">
-                  ${escapeHtml(row.model)}<br>
-                  ${escapeHtml(row.base_url)}
-                </div>
-              </div>
-              ${row.is_default ? '<span class="badge">文字</span>' : ''}
-              ${row.is_vision ? '<span class="badge">看图</span>' : ''}
-              ${row.is_image ? '<span class="badge">生图</span>' : ''}
-              ${row.has_key ? '' : '<span class="badge warn">没 Key</span>'}
-            </div>
-            <div class="item-actions">
-              <button class="ghost" data-test="${row.id}" type="button">测试</button>
-              <button class="ghost${row.is_default ? ' on' : ''}" data-default="${row.id}" data-on="${row.is_default ? 1 : 0}" type="button">文字</button>
-              <button class="ghost${row.is_vision ? ' on' : ''}" data-vision="${row.id}" data-on="${row.is_vision ? 1 : 0}" type="button">看图</button>
-              <button class="ghost${row.is_image ? ' on' : ''}" data-image="${row.id}" data-on="${row.is_image ? 1 : 0}" type="button">生图</button>
-              ${row.has_key ? '' : '<button class="ghost key" data-key="' + row.id + '" type="button">补填 Key</button>'}
-              <button class="ghost" data-delete="${row.id}" type="button">删除</button>
-            </div>
-          </div>
-        `).join('');
+        renderFavorites(rows);
+        renderSiteList(rows);
       } catch (error) {
-        $('modelList').textContent = '加载失败：' + error.message;
+        const box = $('siteList');
+        if (box) box.textContent = '加载失败：' + error.message;
       }
     }
 
@@ -451,6 +668,19 @@
     });
 
     $('siteSelect').addEventListener('change', syncSiteBoxes);
+
+    // 「＋ 添加」：默认收起的添加表单，点一下展开展开再点收起
+    $('toggleAddBtn').addEventListener('click', () => {
+      const form = $('modelForm');
+      const opening = form.hidden;
+
+      form.hidden = !opening;
+      $('toggleAddBtn').textContent = opening ? '收起' : '＋ 添加';
+
+      if (opening) {
+        form.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+    });
 
     $('resetBtn').addEventListener('click', () => {
       $('modelForm').reset();
@@ -510,13 +740,86 @@
       setStatus('已填入模型名：' + id + '，记得点「保存配置」。');
     });
 
-    $('modelList').addEventListener('click', async (event) => {
+    $('siteList').addEventListener('click', async (event) => {
       const testId = event.target.dataset.test;
       const deleteId = event.target.dataset.delete;
       const keyId = event.target.dataset.key;
       const visionId = event.target.dataset.vision;
       const imageId = event.target.dataset.image;
       const defaultId = event.target.dataset.default;
+      const useId = event.target.dataset.use;
+      const favId = event.target.dataset.fav;
+      const folderId = event.target.dataset.folder;
+      const siteId = event.target.dataset.site;
+
+      // 点站点标题：展开 / 收起这家的模型
+      if (siteId !== undefined) {
+        if (openSites[siteId] === true) {
+          delete openSites[siteId];
+        } else {
+          openSites[siteId] = true;
+        }
+        renderSiteList(savedRows);
+        return;
+      }
+
+      // 收藏 / 取消收藏
+      if (favId) {
+        try {
+          await api('/api/models/' + favId, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ favorite: event.target.dataset.on === '1' ? 0 : 1 })
+          });
+          setStatus(
+            event.target.dataset.on === '1'
+              ? '已取消收藏。'
+              : '已收藏，它会出现在最上面。'
+          );
+          await loadModels();
+        } catch (error) {
+          setStatus('收藏失败：' + error.message);
+        }
+        return;
+      }
+
+      // 给这条模型起一个文件夹名（自己写，留空就是不分文件夹）
+      if (folderId) {
+        const row = savedRows.filter((item) => String(item.id) === String(folderId))[0];
+        const name = prompt('放进哪个文件夹？（留空 = 不归类）', row ? row.folder || '' : '');
+
+        if (name === null) return;
+
+        try {
+          await api('/api/models/' + folderId, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ folder: name.trim() })
+          });
+          setStatus(name.trim() ? '已放进「' + name.trim() + '」。' : '已取消文件夹。');
+          await loadModels();
+        } catch (error) {
+          setStatus('保存失败：' + error.message);
+        }
+        return;
+      }
+
+      // 新加的「调用」按钮：把这一条设成文字模型，聊天和剧场立刻改用它
+      if (useId) {
+        try {
+          setStatus('切换中...');
+          await api('/api/models/' + useId, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_default: 1, is_image: 0 })
+          });
+          setStatus('已切换对话模型。聊天和剧场都用它。');
+          await loadModels();
+        } catch (error) {
+          setStatus('切换失败：' + error.message);
+        }
+        return;
+      }
 
       if (testId) {
         try {

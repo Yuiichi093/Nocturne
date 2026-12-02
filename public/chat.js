@@ -907,6 +907,107 @@
     $('menuBackdrop').classList.remove('open');
   }
 
+  // ---- 换对话模型：收藏 → 文件夹 → 其他，点一下立刻切换 ----
+  $('modelPickBtn').addEventListener('click', async () => {
+    const box = $('modelPickList');
+    if (!box) return;
+
+    if (!box.hidden) {
+      box.hidden = true;
+      return;
+    }
+
+    box.hidden = false;
+    box.textContent = '读取中…';
+
+    try {
+      const response = await fetch('/api/models');
+      const rows = await response.json().catch(() => []);
+
+      if (!response.ok || !Array.isArray(rows)) {
+        throw new Error('读不到模型列表');
+      }
+
+      const chatRows = rows.filter((row) => !row.is_image);
+      const current = chatRows.filter((row) => row.is_default)[0] || chatRows[0];
+
+      if (!chatRows.length) {
+        box.textContent = '还没有对话模型，去「模型 API」加一个。';
+        return;
+      }
+
+      box.innerHTML = '';
+
+      const title = (text) => {
+        const node = document.createElement('div');
+        node.className = 'model-pick-title';
+        node.textContent = text;
+        box.appendChild(node);
+      };
+
+      const addChoice = (row) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'model-choice' +
+          (current && Number(current.id) === Number(row.id) ? ' on' : '');
+        button.textContent = row.name + (row.model ? ' · ' + row.model : '');
+        button.disabled = Boolean(current && Number(current.id) === Number(row.id));
+
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+
+          try {
+            const put = await fetch('/api/models/' + row.id, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ is_default: 1, is_image: 0 })
+            });
+
+            if (!put.ok) throw new Error('切换失败');
+
+            closeMenu();
+          } catch (error) {
+            button.disabled = false;
+            alert('切换失败：' + error.message);
+          }
+        });
+
+        box.appendChild(button);
+      };
+
+      const favs = chatRows.filter((row) => row.favorite);
+      if (favs.length) {
+        title('收藏');
+        favs.forEach(addChoice);
+      }
+
+      const folders = [];
+      chatRows.forEach((row) => {
+        const name = String(row.folder || '').trim();
+        if (!name || folders.indexOf(name) >= 0) return;
+        folders.push(name);
+      });
+
+      folders.forEach((name) => {
+        title(name);
+        chatRows
+          .filter((row) => String(row.folder || '').trim() === name)
+          .forEach(addChoice);
+      });
+
+      const rest = chatRows.filter((row) => (
+        !row.favorite && !String(row.folder || '').trim()
+      ));
+
+      if (rest.length) {
+        title(favs.length || folders.length ? '其他' : '全部模型');
+        rest.forEach(addChoice);
+      }
+    } catch (error) {
+      box.textContent = '读取失败：' + error.message;
+    }
+  });
+
   function updateMenu() {
     if (!character) return;
 

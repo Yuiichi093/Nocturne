@@ -266,6 +266,9 @@ addColumnIfMissing('model_profiles', 'is_vision', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('model_profiles', 'is_image', 'INTEGER NOT NULL DEFAULT 0');
 // 1 = 这个家一次只收一张参考图（被 400 拒过），下次别再试多图
 addColumnIfMissing('model_profiles', 'single_image', 'INTEGER NOT NULL DEFAULT 0');
+// 收藏与归类：favorite 1=已收藏；folder 是她自己写的文件夹名（空=不归类）
+addColumnIfMissing('model_profiles', 'favorite', 'INTEGER NOT NULL DEFAULT 0');
+addColumnIfMissing('model_profiles', 'folder', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('characters', 'ref_image', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('user_personas', 'ref_image', "TEXT NOT NULL DEFAULT ''");
 
