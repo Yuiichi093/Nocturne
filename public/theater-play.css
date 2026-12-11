@@ -459,7 +459,8 @@ html[data-theme="dark"] .play-header {
 .dice-fab {
   position: fixed;
   right: 20px;
-  bottom: calc(96px + var(--safe));
+  /* 底部导航现在两行，浮动按钮得往上让 */
+  bottom: calc(152px + var(--safe));
   z-index: 35;
   width: 52px;
   height: 52px;
@@ -492,8 +493,9 @@ html[data-theme="dark"] .play-header {
   bottom: calc(14px + var(--safe));
   z-index: 40;
   display: grid;
+  /* 8 格两行，原来塞在「⋯」里的动作全摆在这儿，一眼点得到 */
   grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  gap: 2px 4px;
   padding: 6px;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.88);
@@ -507,7 +509,7 @@ html[data-theme="dark"] .bottom-nav {
 }
 
 .bottom-nav button {
-  padding: 11px 4px;
+  padding: 9px 4px;
   border: 0;
   border-radius: 16px;
   background: transparent;
@@ -1189,3 +1191,63 @@ body.sheet-open {
   background: var(--ink);
   color: var(--bg);
 }
+
+/* 头部常驻的两个小入口，比「⋯」里翻进去顺手 */
+.play-header .icon-btn + .icon-btn { margin-left: 2px; }
+
+.play-header { gap: 6px; }
+
+/* 右下角换成生图时的那颗按钮 */
+.fab-draw {
+  position: fixed;
+  right: 20px;
+  /* 底部导航现在两行，浮动按钮得往上让 */
+  bottom: calc(152px + var(--safe));
+  z-index: 35;
+  padding: 0 18px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-float);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fab-draw[hidden],
+.dice-fab[hidden] { display: none; }
+
+/* 「更多」里的右下角按钮选择 */
+.fab-pick {
+  margin: 4px 0 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.fab-pick-label { color: var(--muted); font-size: 12px; }
+
+.fab-pick-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.fab-pick-row .ghost {
+  width: auto;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.fab-pick-row .ghost.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* 顶部右侧留白，标题仍然居中 */
+.header-tail {
+  width: 34px;
+  flex: 0 0 auto;
+}
+
+/* 底部导航变两行，正文要多留一点空间 */
+body .story { padding-bottom: calc(156px + var(--safe)); }

@@ -191,62 +191,71 @@
 
     .ghost.small { padding: 6px 12px; font-size: 12px; }
 
-    .roles {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
+    /* 现在在用：横排三行，模型名一行跑完，不折成竖条 */
+    .now-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
     }
 
-    .role-col {
-      padding: 10px;
-      border-radius: 16px;
-      background: rgba(0, 0, 0, 0.035);
-    }
+    .now-row:last-of-type { border-bottom: 0; }
 
-    .role-tag {
-      display: block;
-      margin-bottom: 8px;
+    .now-tag {
+      flex: 0 0 36px;
       color: var(--muted);
       font-size: 11px;
-      letter-spacing: 0.04em;
     }
 
-    .role-body { display: grid; gap: 6px; }
+    .now-main {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
 
-    .pill {
-      width: 100%;
-      padding: 8px 10px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--card);
-      color: var(--ink);
-      font-size: 12px;
-      line-height: 1.35;
-      text-align: left;
+    .now-name {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .now-model {
+      display: block;
+      margin-top: 1px;
+      color: var(--muted);
+      font-size: 11px;
       word-break: break-all;
     }
 
-    .pill.on {
-      border-color: var(--ink);
-      background: var(--ink);
-      color: var(--bg);
+    .now-empty { color: var(--muted); font-size: 12px; }
+
+    .now-pick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 4px 0 2px 46px;
     }
 
-    .pill.small { font-size: 11px; padding: 6px 9px; }
+    .now-pick .pill {
+      width: auto;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+    }
 
-    .dim { color: var(--muted); font-size: 12px; }
-
-    .folders { display: grid; gap: 10px; margin-top: 12px; }
+    .folders { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
     .folder {
-      padding: 10px 12px;
+      flex: 0 0 auto;
+      padding: 8px 10px;
       border: 1px dashed var(--line);
       border-radius: 14px;
       display: grid;
       gap: 6px;
+      max-width: 100%;
     }
 
-    .folder-name { font-size: 12px; font-weight: 600; }
+    .folder > .pill.small { width: auto; }
 
     .site-list { display: grid; gap: 10px; }
 
@@ -329,29 +338,65 @@
       color: var(--muted);
       font-size: 11px;
     }
+    .site-all {
+      margin: 10px 0 4px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.035);
+      display: grid;
+      gap: 8px;
+    }
+
+    .site-all-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .site-all-body {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-size: 11px;
+    }
+
+    .catalog-item {
+      width: auto;
+      max-width: 100%;
+      padding: 5px 9px;
+      border-radius: 10px;
+      font-size: 11px;
+      word-break: break-all;
+      text-align: left;
+    }
+
+    .catalog-item.on {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .site-added {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
   </style>
 </head>
 <body>
   <a href="/" onclick="event.preventDefault(); nocturneBack()">← 返回</a>
   <h1>模型 API</h1>
 
-  <!-- 最上面：收藏的模型，按用途分三组 -->
+  <!-- 最上面：现在用的是哪三个，横着一行一个 -->
   <section class="card" id="favCard">
-    <h2>收藏的模型</h2>
-    <div class="roles">
-      <div class="role-col" data-role="text">
-        <span class="role-tag">文字</span>
-        <div class="role-body" id="favText">—</div>
-      </div>
-      <div class="role-col" data-role="vision">
-        <span class="role-tag">看图</span>
-        <div class="role-body" id="favVision">—</div>
-      </div>
-      <div class="role-col" data-role="image">
-        <span class="role-tag">生图</span>
-        <div class="role-body" id="favImage">—</div>
-      </div>
-    </div>
+    <h2>现在在用</h2>
+    <div id="favNow">读取中…</div>
     <div class="folders" id="favFolders"></div>
   </section>
 
@@ -441,47 +486,63 @@
   <script>
     const $ = (id) => document.getElementById(id);
 
-    // 最上面那三组：文字 / 看图 / 生图，各显示当前在用的那一个
+    // 最上面：当前在用的三个模型，横着一行一行，一眼看得出是哪个
     function renderFavorites(rows) {
+      const box = $('favNow');
+      if (!box) return;
+
       const pick = (test) => rows.filter(test)[0];
 
-      const groups = {
-        favText: rows.filter((row) => row.favorite && !row.is_image && !row.is_vision),
-        favVision: rows.filter((row) => row.favorite && row.is_vision),
-        favImage: rows.filter((row) => row.favorite && row.is_image)
-      };
-
+      // 「在看图」的模型可能也标了 is_image，先挑看图，免得同一张表里出现两次
+      const vision = pick((row) => row.is_vision);
       const current = {
-        favText: pick((row) => row.is_default) || pick((row) => !row.is_image),
-        favVision: pick((row) => row.is_vision),
-        favImage: pick((row) => row.is_image)
+        text: pick((row) => row.is_default) || pick((row) => !row.is_image && !row.is_vision),
+        vision: vision,
+        image: pick((row) => row.is_image && Number(row.id) !== Number(vision && vision.id))
       };
 
-      Object.keys(groups).forEach((key) => {
-        const box = $(key);
-        if (!box) return;
+      const roles = [
+        { key: 'text', label: '文字' },
+        { key: 'vision', label: '看图' },
+        { key: 'image', label: '生图' }
+      ];
 
-        const list = groups[key];
+      // 生图和看图不一样：一家站点可能存了好几个生图模型，得能选
+      const imageChoices = rows.filter((row) => row.is_image);
 
-        if (!list.length) {
-          box.innerHTML = '<span class="dim">还没有收藏</span>';
-          return;
+      box.innerHTML = roles.map((role) => {
+        const row = current[role.key];
+
+        if (!row) {
+          return '<div class="now-row">' +
+            '<span class="now-tag">' + role.label + '</span>' +
+            '<span class="now-empty">还没设 ' + role.label + ' 模型</span>' +
+            '</div>';
         }
 
-        box.innerHTML = list.map((row) => {
-          const on = current[key] && Number(current[key].id) === Number(row.id);
+        const site = String(row.site_name || '').trim();
 
-          // 名字下面带一行模型名：一串同名「果酱」光看名字分不出来
-          return '<button class="pill' + (on ? ' on' : '') + '" type="button"' +
-            ' data-use="' + row.id + '" data-role="' + key + '">' +
-            '<span class="pill-name">' + escapeHtml(row.name) +
-            (on ? ' · 在用' : '') + '</span>' +
-            '<span class="pill-model">' + escapeHtml(row.model || '') + '</span>' +
-            '</button>';
-        }).join('');
-      });
+        return '<div class="now-row">' +
+          '<span class="now-tag">' + role.label + '</span>' +
+          '<span class="now-main">' +
+          '<span class="now-name">' + escapeHtml(row.name) + '</span>' +
+          '<span class="now-model">' + escapeHtml(row.model || '') +
+          (site ? ' · ' + escapeHtml(site) : '') + '</span>' +
+          '</span>' +
+          '</div>';
+      }).join('') + (imageChoices.length > 1
+        ? '<div class="now-pick">' + imageChoices.map((row) => (
+          '<button class="pill' +
+          (current.image && Number(current.image.id) === Number(row.id) ? ' on' : '') +
+          '" type="button" data-use="' + row.id + '">' +
+          escapeHtml(row.model || row.name) +
+          '</button>'
+        )).join('') + '</div>'
+        : '');
+    }
 
-      // 文件夹：她自己起的名字，里面放收藏的模型
+    // 收藏夹：她自己起的名字（生图 / 看图 / 官逆），横着铺，一眼能点
+    function renderFavFolders(rows) {
       const folderBox = $('favFolders');
 
       if (!folderBox) return;
@@ -505,10 +566,57 @@
           '<div class="folder-name">' + escapeHtml(name) + '</div>' +
           list.map((row) => (
             '<button class="pill small" type="button" data-use="' + row.id + '">' +
-            escapeHtml(row.name) + '</button>'
+            escapeHtml(row.model || row.name) + '</button>'
           )).join('') +
           '</div>';
       }).join('');
+    }
+
+    // 这家站点上 Key 能用的全部模型，跟已经添加过的分开标出来
+    async function loadSiteCatalog(siteUrl, rowId) {
+      const box = document.getElementById('all-' + siteUrl);
+      if (!box) return;
+
+      const body2 = box.querySelector('.site-all-body');
+      if (body2) body2.textContent = '读取中…';
+
+      try {
+        const response = await fetch('/api/sites/catalog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model_id: rowId })
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) throw new Error(data.error || '拉不到列表');
+
+        const models = data.models || [];
+        const added = {};
+
+        savedRows
+          .filter((item) => siteKey(item) === siteUrl)
+          .forEach((item) => { added[String(item.model).trim()] = true; });
+
+        if (!models.length) {
+          if (body2) body2.textContent = '这家没返回模型列表。';
+          return;
+        }
+
+        if (!body2) return;
+
+        body2.innerHTML = models.map((item) => {
+          const has = added[item.id] === true;
+
+          return '<button class="ghost small catalog-item' + (has ? ' on' : '') +
+            '" type="button"' + (has ? ' disabled' : '') +
+            ' data-pick="' + escapeHtml(item.id) + '"' +
+            ' data-picksite="' + escapeHtml(siteUrl) + '">' +
+            escapeHtml(item.id) + (has ? ' ✓' : '') +
+            '</button>';
+        }).join('');
+      } catch (error) {
+        if (body2) body2.textContent = '拉取失败：' + error.message;
+      }
     }
 
     // 站点一行一个：名字 + 该站模型数，点开才展开这家的模型
@@ -577,6 +685,18 @@
             '</div></div>';
         }).join('');
 
+        // 展开后先放一块：这家 Key 能用的全部模型（从 /api/sites/catalog 拉）
+        const catalog = open
+          ? '<div class="site-all" id="all-' + escapeHtml(site.url) + '">' +
+            '<div class="site-all-head">' +
+            '<span>这家 Key 能用的全部模型</span>' +
+            '<button class="ghost small" type="button" data-cat="' +
+            escapeHtml(site.url) + '" data-catid="' + site.rows[0].id + '">刷新</button>' +
+            '</div>' +
+            '<div class="site-all-body">读取中…</div>' +
+            '</div>'
+          : '';
+
         return '<div class="site' + (open ? ' open' : '') + '">' +
           '<div class="site-row">' +
           '<button class="site-head" type="button" data-site="' + escapeHtml(site.url) + '">' +
@@ -587,7 +707,11 @@
           '</button>' +
           '<button class="site-rename" type="button" data-sitename="' + escapeHtml(site.url) + '">改名</button>' +
           '</div>' +
-          (open ? '<div class="site-body">' + items + '</div>' : '') +
+          (open
+            ? '<div class="site-body">' + catalog +
+              '<div class="site-added">已添加的（' + site.rows.length + '）</div>' +
+              items + '</div>'
+            : '') +
           '</div>';
       }).join('');
     }
@@ -669,6 +793,7 @@
         savedRows = rows;
         renderSites();
         renderFavorites(rows);
+        renderFavFolders(rows);
         renderSiteList(rows);
       } catch (error) {
         const box = $('siteList');
@@ -804,6 +929,10 @@
       const renameId = event.target.dataset.rename;
       const siteId = event.target.dataset.site;
       const siteNameId = event.target.dataset.sitename;
+      const catalogId = event.target.dataset.catid;
+      const pickModel = event.target.dataset.pick;
+      const siteIdForCatalog = event.target.dataset.cat;
+      const siteForPick = event.target.dataset.picksite;
 
       // 站点改名：这家站点下所有模型一起改
       if (siteNameId) {
@@ -827,7 +956,7 @@
         return;
       }
 
-      // 点站点标题：展开 / 收起这家的模型
+      // 点站点标题：展开 / 收起这家的模型，展开时顺便拉全量
       if (siteId !== undefined) {
         if (openSites[siteId] === true) {
           delete openSites[siteId];
@@ -835,6 +964,43 @@
           openSites[siteId] = true;
         }
         renderSiteList(savedRows);
+
+        if (openSites[siteId] === true) {
+          const first = savedRows.filter((item) => siteKey(item) === siteId)[0];
+          if (first) loadSiteCatalog(siteId, first.id);
+        }
+        return;
+      }
+
+      // 刷新这家的全量模型
+      if (catalogId) {
+        await loadSiteCatalog(siteIdForCatalog, catalogId);
+        return;
+      }
+
+      // 点全量列表里的一个模型：没加过就加进来
+      if (pickModel) {
+        const site = savedRows.filter((item) => siteKey(item) === siteForPick)[0];
+        if (!site) return;
+
+        try {
+          await api('/api/models', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: String(pickModel).split('/').pop(),
+              model: pickModel,
+              site_name: String(site.site_name || site.name || '').trim(),
+              base_url: siteKey(site),
+              is_image: 0,
+              is_vision: 0
+            })
+          });
+          setStatus('已添加：' + pickModel);
+          await loadModels();
+        } catch (error) {
+          setStatus('添加失败：' + error.message);
+        }
         return;
       }
 

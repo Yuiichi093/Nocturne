@@ -157,6 +157,36 @@ module.exports = function (app, db) {
     res.json({ ok: true, script: parseScript(script) });
   });
 
+  app.delete('/api/theater/scripts/:id', (req, res) => {
+    const worldId = getActiveWorldId();
+
+    const script = db.prepare(`
+      SELECT * FROM theater_scripts
+      WHERE id = ? AND world_id = ?
+    `).get(req.params.id, worldId);
+
+    if (!script) {
+      return res.status(404).json({ error: '剧本不存在' });
+    }
+
+    // 剧本底下挂着的会话和消息一起清掉，不留孤儿数据
+    const sessions = db.prepare(
+      'SELECT id FROM theater_sessions WHERE script_id = ?'
+    ).all(script.id);
+
+    sessions.forEach((session) => {
+      db.prepare('DELETE FROM theater_messages WHERE session_id = ?')
+        .run(session.id);
+      db.prepare('DELETE FROM theater_corrections WHERE session_id = ?')
+        .run(session.id);
+    });
+
+    db.prepare('DELETE FROM theater_sessions WHERE script_id = ?').run(script.id);
+    db.prepare('DELETE FROM theater_scripts WHERE id = ?').run(script.id);
+
+    res.json({ ok: true, removed_sessions: sessions.length });
+  });
+
   app.get('/api/theater/scripts/:id/sessions', (req, res) => {
     const worldId = getActiveWorldId();
 

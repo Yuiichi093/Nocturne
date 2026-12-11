@@ -668,6 +668,108 @@ app.post('/api/models/catalog', async (req, res) => {
   return res.status(400).json({ error: modelHint(lastError || '拉不到模型列表') });
 });
 
+// 按站点看全量模型：这家 Key 能用的所有模型，标出哪些已经添加过
+app.post('/api/sites/catalog', async (req, res) => {
+  const body = req.body || {};
+  const baseUrl = cleanText(body.base_url).replace(/\/+$/, '');
+
+  if (!baseUrl) {
+    return res.status(400).json({ error: '先填 Base URL' });
+  }
+
+  // Key 优先用传进来的，没传就沿用这家站点已经存过的那条
+  let apiKey = cleanText(body.api_key);
+  let extraHeaders = body.extra_headers;
+
+  if (!apiKey || !extraHeaders) {
+    const saved = body.model_id
+      ? db.prepare(`
+        SELECT api_key, extra_headers FROM model_profiles WHERE id = ?
+      `).get(body.model_id)
+      : db.prepare(`
+        SELECT api_key, extra_headers FROM model_profiles
+        WHERE RTRIM(base_url, '/') = ?
+        ORDER BY id DESC LIMIT 1
+      `).get(baseUrl);
+
+    if (saved) {
+      if (!apiKey) apiKey = cleanText(saved.api_key);
+      if (!extraHeaders) extraHeaders = saved.extra_headers;
+    }
+  }
+
+  const headers = {
+    'Content-Type': 'application/json',
+    ...safeJsonParse(extraHeaders, {})
+  };
+
+  if (!headers.Authorization && !headers.authorization && apiKey) {
+    headers.Authorization = 'Bearer ' + apiKey;
+  }
+
+  const urls = baseUrl.endsWith('/models')
+    ? [baseUrl]
+    : /\/v\d+$/.test(baseUrl)
+      ? [baseUrl + '/models']
+      : [baseUrl + '/v1/models', baseUrl + '/models'];
+
+  let lastError = '';
+
+  for (const url of urls) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers,
+        signal: controller.signal
+      });
+
+      const text = await response.text();
+
+      if (!response.ok) {
+        lastError = text.slice(0, 400);
+
+        if (response.status === 404 || response.status === 405) continue;
+
+        return res.status(400).json({ error: modelHint(lastError) });
+      }
+
+      let data = null;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {}
+
+      const list = Array.isArray(data && data.data)
+        ? data.data
+        : Array.isArray(data && data.models)
+          ? data.models
+          : null;
+
+      if (!list) {
+        return res.status(400).json({ error: '这个接口没返回模型列表' });
+      }
+
+      const models = list
+        .map((item) => ({
+          id: cleanText(typeof item === 'string' ? item : item && item.id),
+          owned_by: cleanText(item && item.owned_by)
+        }))
+        .filter((item) => item.id)
+        .sort((a, b) => a.id.localeCompare(b.id));
+
+      return res.json({ ok: true, models });
+    } catch (error) {
+      lastError = error.name === 'AbortError' ? '请求超时' : error.message;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return res.status(400).json({ error: modelHint(lastError || '拉不到模型列表') });
+});
+
 app.get('/api/personas', (req, res) => {
   const worldId = getActiveWorldId();
 

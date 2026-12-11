@@ -9,6 +9,8 @@ module.exports = function (app, db) {
   const CONTEXT_LIMITS = [12, 20, 28, 40];
   // 剧场（小剧场）自己的省钱档位：默认就精简，档位只有 12/20/40，和聊天的 28 不通用
   const THEATER_CONTEXT_LIMITS = [12, 20, 40];
+  // 右下角那个浮动小按钮放什么：她几乎不用骰子，常用来生图，所以做成可选
+  const THEATER_FAB_ACTIONS = ['dice', 'draw', 'none'];
 
   const KEYS = {
     avatar_shape: 'ui_avatar_shape',
@@ -17,7 +19,8 @@ module.exports = function (app, db) {
     lean_mode: 'ui_lean_mode',
     context_limit: 'ui_context_limit',
     theater_lean: 'ui_theater_lean',
-    theater_context_limit: 'ui_theater_context_limit'
+    theater_context_limit: 'ui_theater_context_limit',
+    theater_fab: 'ui_theater_fab'
   };
 
   function readSettings() {
@@ -26,7 +29,7 @@ module.exports = function (app, db) {
       WHERE key IN (
         'ui_avatar_shape', 'ui_home_note', 'ui_home_note_align',
         'ui_lean_mode', 'ui_context_limit',
-        'ui_theater_lean', 'ui_theater_context_limit'
+        'ui_theater_lean', 'ui_theater_context_limit', 'ui_theater_fab'
       )
     `).all();
 
@@ -41,6 +44,7 @@ module.exports = function (app, db) {
     const limit = Number(saved[KEYS.context_limit]);
     const theaterLean = saved[KEYS.theater_lean];
     const theaterLimit = Number(saved[KEYS.theater_context_limit]);
+    const theaterFab = saved[KEYS.theater_fab];
 
     return {
       // 库里的值也可能是老版本/手改出来的脏值，读的时候按默认值兜一下
@@ -54,7 +58,9 @@ module.exports = function (app, db) {
       theater_lean: LEAN_MODES.includes(theaterLean) ? theaterLean : '1',
       theater_context_limit: THEATER_CONTEXT_LIMITS.includes(theaterLimit)
         ? theaterLimit
-        : 20
+        : 20,
+      // 默认还是骰子，不改变她现在的习惯
+      theater_fab: THEATER_FAB_ACTIONS.includes(theaterFab) ? theaterFab : 'dice'
     };
   }
 
@@ -146,6 +152,18 @@ module.exports = function (app, db) {
       }
 
       updates.push([KEYS.theater_context_limit, String(limit)]);
+    }
+
+    if (body.theater_fab !== undefined) {
+      const fab = String(body.theater_fab == null ? '' : body.theater_fab).trim();
+
+      if (!THEATER_FAB_ACTIONS.includes(fab)) {
+        return res.status(400).json({
+          error: '右下角按钮只能是 dice（骰子）、draw（生图）或 none（不显示）'
+        });
+      }
+
+      updates.push([KEYS.theater_fab, fab]);
     }
 
     if (body.home_note !== undefined) {

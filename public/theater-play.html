@@ -23,7 +23,8 @@
       <h1 id="scriptTitle">加载中...</h1>
       <p id="scriptSubtitle"></p>
     </div>
-    <button class="icon-btn" id="moreBtn" type="button">⋯</button>
+    <!-- 原来右上角那个「⋯」拆进了底部导航，这里只留标题 -->
+    <span class="header-tail"></span>
   </header>
 
   <div class="continue-bar">
@@ -39,13 +40,19 @@
 
   <main class="story" id="story"></main>
 
+  <!-- 右下角这颗按钮放什么由「⋯ → 便利按钮」决定，默认还是骰子 -->
   <button class="dice-fab" id="diceFab" type="button">🎲</button>
+  <button class="fab-draw" id="fabDraw" type="button" hidden>生图</button>
 
   <nav class="bottom-nav">
+    <button data-panel="action" type="button">行动</button>
+    <button data-panel="direction" type="button">走向</button>
+    <button data-panel="draw" type="button">生图</button>
     <button data-panel="chapters" type="button">章节</button>
     <button data-panel="correct" type="button">修正</button>
     <button data-panel="info" type="button">信息</button>
     <button data-panel="album" type="button">相册</button>
+    <button data-panel="more" type="button">更多</button>
   </nav>
 
   <div class="sheet-backdrop" id="sheetBackdrop"></div>
@@ -154,6 +161,16 @@
     <button class="sheet-btn" id="directionBtn" type="button">剧情走向</button>
     <button class="sheet-btn" id="drawFromMoreBtn" type="button">给这一幕画一张</button>
     <button class="sheet-btn" id="modelBtn" type="button">换对话模型</button>
+
+    <div class="fab-pick">
+      <span class="fab-pick-label">右下角按钮</span>
+      <div class="fab-pick-row">
+        <button class="ghost small" type="button" data-fab-pick="dice">骰子</button>
+        <button class="ghost small" type="button" data-fab-pick="draw">生图</button>
+        <button class="ghost small" type="button" data-fab-pick="none">不显示</button>
+      </div>
+    </div>
+
     <button class="sheet-btn" id="costBtn" type="button">省 token</button>
     <button class="sheet-btn" id="branchSessionBtn" type="button">从当前进度创建分支</button>
     <button class="sheet-btn danger" id="deleteSessionBtn" type="button">删除当前剧情</button>

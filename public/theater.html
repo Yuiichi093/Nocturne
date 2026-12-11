@@ -137,6 +137,11 @@
       font-size: 11px;
     }
 
+    .script-actions .danger {
+      color: #b4453b;
+      border-color: rgba(180, 69, 59, 0.35);
+    }
+
     .recover-row:disabled {
       opacity: 0.5;
     }
@@ -236,6 +241,7 @@
             <div class="script-actions">
               <button data-enter="${row.id}" type="button">进入剧本</button>
               <button class="ghost" data-edit="${row.id}" type="button">编辑</button>
+              <button class="ghost danger" data-remove="${row.id}" type="button">删除</button>
             </div>
           </div>
         `).join('');
@@ -408,6 +414,32 @@
     $('scriptList').addEventListener('click', async (event) => {
       const enterId = event.target.dataset.enter;
       const editId = event.target.dataset.edit;
+      const removeId = event.target.dataset.remove;
+
+      if (removeId) {
+        if (!confirm('删掉这个剧本？它下面的剧情分支也会一起清掉，删了只能用备份找回。')) {
+          return;
+        }
+
+        event.target.disabled = true;
+
+        try {
+          const response = await fetch('/api/theater/scripts/' + removeId, {
+            method: 'DELETE'
+          });
+          const data = await response.json().catch(() => ({}));
+
+          if (!response.ok) {
+            throw new Error(data.error || '删除失败');
+          }
+
+          await loadScripts();
+        } catch (error) {
+          alert('删除失败：' + error.message);
+          event.target.disabled = false;
+        }
+        return;
+      }
 
       if (enterId) {
         location.href = '/theater-identity.html?script=' + enterId;

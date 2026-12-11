@@ -2118,8 +2118,46 @@
     openSheet('diceSheet');
   });
 
-  $('moreBtn').addEventListener('click', () => {
-    openSheet('moreSheet');
+  $('fabDraw').addEventListener('click', openDrawSheet);
+
+  // 右下角这颗按钮放什么：骰子 / 生图 / 不显示，存 /api/settings/ui
+  async function applyTheaterFab() {
+    let action = 'dice';
+
+    try {
+      const response = await fetch('/api/settings/ui');
+      const data = await response.json();
+      action = (data && data.settings && data.settings.theater_fab) || 'dice';
+    } catch (error) {}
+
+    $('diceFab').hidden = action !== 'dice';
+    $('fabDraw').hidden = action !== 'draw';
+  }
+
+  applyTheaterFab();
+
+  document.querySelectorAll('[data-fab-pick]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const action = button.dataset.fabPick;
+
+      try {
+        const response = await fetch('/api/settings/ui', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ theater_fab: action })
+        });
+
+        if (!response.ok) throw new Error('保存失败');
+
+        document.querySelectorAll('[data-fab-pick]').forEach((item) => {
+          item.classList.toggle('on', item === button);
+        });
+
+        await applyTheaterFab();
+      } catch (error) {
+        alert('保存失败：' + error.message);
+      }
+    });
   });
 
   // 换对话模型：先看收藏的，再按文件夹分组，点一下立刻切换
@@ -2519,8 +2557,40 @@
       if (button.dataset.panel === 'album') {
         renderAlbum();
       }
+
+      if (button.dataset.panel === 'draw') {
+        loadDrawRefs();
+      }
+
+      if (button.dataset.panel === 'action') {
+        $('actionText').focus();
+      }
+
+      if (button.dataset.panel === 'direction') {
+        openSheet('directionSheet');
+      }
+
+      if (button.dataset.panel === 'more') {
+        openSheet('moreSheet');
+        renderFabPick();
+      }
     });
   });
+
+  // 「更多」里当前选中的那颗右下角按钮
+  async function renderFabPick() {
+    let action = 'dice';
+
+    try {
+      const response = await fetch('/api/settings/ui');
+      const data = await response.json();
+      action = (data && data.settings && data.settings.theater_fab) || 'dice';
+    } catch (error) {}
+
+    document.querySelectorAll('[data-fab-pick]').forEach((item) => {
+      item.classList.toggle('on', item.dataset.fabPick === action);
+    });
+  }
 
   document.querySelectorAll('[data-close]').forEach((button) => {
     button.addEventListener('click', closeSheets);
