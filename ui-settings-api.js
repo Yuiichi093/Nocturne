@@ -2,6 +2,8 @@
 // 路由：GET /api/settings/ui、POST /api/settings/ui
 module.exports = function (app, db) {
   const AVATAR_SHAPES = ['circle', 'square'];
+  // 全站字体：只给这几个，写进 CSS 变量，没选就是系统默认
+  const APP_FONTS = ['', 'system', 'serif', 'round', 'mono', 'kai'];
   const ALIGNMENTS = ['left', 'center', 'right'];
   const HOME_NOTE_MAX = 500;
   // 省 token 模式的开关和上下文档位：档位只给四个，太少会丢剧情，太多就白烧钱
@@ -24,7 +26,8 @@ module.exports = function (app, db) {
     theater_bg: 'ui_theater_bg',
     theater_bg_dim: 'ui_theater_bg_dim',
     app_bg: 'ui_app_bg',
-    app_bg_dim: 'ui_app_bg_dim'
+    app_bg_dim: 'ui_app_bg_dim',
+    app_font: 'ui_app_font'
   };
 
   function readSettings() {
@@ -35,7 +38,7 @@ module.exports = function (app, db) {
         'ui_lean_mode', 'ui_context_limit',
         'ui_theater_lean', 'ui_theater_context_limit', 'ui_theater_fab',
         'ui_theater_bg', 'ui_theater_bg_dim',
-        'ui_app_bg', 'ui_app_bg_dim'
+        'ui_app_bg', 'ui_app_bg_dim', 'ui_app_font'
       )
     `).all();
 
@@ -79,7 +82,11 @@ module.exports = function (app, db) {
       app_bg: saved[KEYS.app_bg] || '',
       app_bg_dim: Number.isFinite(appBgDim)
         ? Math.min(80, Math.max(0, appBgDim))
-        : 30
+        : 30,
+      // 全站字体：存的是字体名（白名单里的），空就是系统默认
+      app_font: APP_FONTS.includes(saved[KEYS.app_font])
+        ? saved[KEYS.app_font]
+        : ''
     };
   }
 
@@ -223,6 +230,18 @@ module.exports = function (app, db) {
       }
 
       updates.push([KEYS.app_bg_dim, String(Math.round(dim))]);
+    }
+
+    if (body.app_font !== undefined) {
+      const font = String(body.app_font == null ? '' : body.app_font).trim();
+
+      if (!APP_FONTS.includes(font)) {
+        return res.status(400).json({
+          error: '字体只能从列表里选'
+        });
+      }
+
+      updates.push([KEYS.app_font, font]);
     }
 
     if (body.home_note !== undefined) {

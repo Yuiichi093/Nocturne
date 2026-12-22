@@ -44,8 +44,8 @@
       min-height: 100%;
       background: var(--bg);
       color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
-        "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif);
     }
 
     body { min-height: 100dvh; }
@@ -423,7 +423,28 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
-      .app-bg-row {
+      .app-font-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 6px 0 10px;
+      font-size: 14px;
+    }
+
+    .app-font-row select {
+      flex: 0 1 auto;
+      min-width: 120px;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+    }
+
+    .app-bg-row {
       display: flex;
       align-items: center;
       gap: 12px;
@@ -664,6 +685,16 @@
 
         <div class="settings-card">
           <h2>外观</h2>
+          <label class="app-font-row">
+            <span>字体</span>
+            <select id="appFont">
+              <option value="system">系统默认</option>
+              <option value="serif">宋体风格</option>
+              <option value="round">圆润黑体</option>
+              <option value="kai">楷体</option>
+              <option value="mono">等宽</option>
+            </select>
+          </label>
           <button class="ghost-btn" id="themeToggle" type="button">
             切换夜间模式
           </button>

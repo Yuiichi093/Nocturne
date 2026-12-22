@@ -31,8 +31,8 @@
   --safe: env(safe-area-inset-bottom, 0px);
   --top-safe: env(safe-area-inset-top, 0px);
 
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
-    "Helvetica Neue", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font: var(--app-font, -apple-system), BlinkMacSystemFont, "SF Pro Text",
+    "SF Pro Display", "Helvetica Neue", "PingFang SC", "Noto Sans SC", sans-serif;
 }
 
 html[data-theme="dark"] {

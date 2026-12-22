@@ -32,6 +32,27 @@
     }
   }
 
+  // 全站字体：每个名字对应一段字体栈，空就是系统默认
+  var FONT_STACKS = {
+    system: '',
+    serif: '"Noto Serif SC", "Songti SC", "Source Han Serif SC", serif',
+    round: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+    mono: 'ui-monospace, "Roboto Mono", Menlo, Consolas, monospace',
+    kai: '"Kaiti SC", "STKaiti", "KaiTi", "Noto Serif SC", serif'
+  };
+
+  function applyFont(name) {
+    var root = document.documentElement;
+    var stack = FONT_STACKS[name];
+
+    if (stack) {
+      root.style.setProperty('--app-font', stack);
+    } else {
+      root.style.removeProperty('--app-font');
+    }
+    root.setAttribute('data-app-font', name || 'system');
+  }
+
   function load() {
     fetch('/api/settings/ui')
       .then(function (response) { return response.json(); })
@@ -41,7 +62,10 @@
         var dim = Number(settings.app_bg_dim);
         if (!isFinite(dim)) dim = 30;
         apply(bg, dim);
+        applyFont(settings.app_font || 'system');
         window.__nocturneAppBg = { bg: bg, dim: dim, apply: apply };
+        var fontSelect = document.getElementById('appFont');
+        if (fontSelect) fontSelect.value = settings.app_font || 'system';
       })
       .catch(function () {});
   }
@@ -53,6 +77,20 @@
     var clear = document.getElementById('appBgClear');
     var dim = document.getElementById('appBgDim');
     var status = document.getElementById('appBgStatus');
+
+    // 字体控件只出现在首页，其它页面没有就跳过
+    var fontSelect = document.getElementById('appFont');
+    if (fontSelect) {
+      fontSelect.addEventListener('change', function () {
+        var name = fontSelect.value || 'system';
+        applyFont(name);
+        fetch('/api/settings/ui', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ app_font: name })
+        }).catch(function () {});
+      });
+    }
 
     if (!pick || !file) return;
 
