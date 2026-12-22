@@ -49,30 +49,42 @@
 
   // 把系统里的中文字体注册进来。它们大多没登记进 fonts.xml，写名字找不到，
   // 所以服务端直接从 /system/fonts 读出来发给我们（见 font-api.js）。
-  (function registerCjkFonts() {
-    if (document.getElementById('app-font-cjk')) return;
+  // 字体加载失败（state=error）后 Chrome 会一直记着这次失败，
+  // 所以失败时把 @font-face 整段删掉重建，顺便给地址加个戳重试一次。
+  var cjkFontRetry = 0;
+
+  function registerCjkFonts(force) {
+    var existing = document.getElementById('app-font-cjk');
+
+    if (existing) {
+      if (!force) return;
+      existing.parentNode.removeChild(existing);
+    }
 
     var cjkRange = '';
+
+    // 重试时给字体地址加 ?r=N，绕开浏览器对失败结果的记忆
+    var bust = cjkFontRetry ? ('?r=' + cjkFontRetry) : '';
 
     var faces = [
       '@font-face { font-family: "App Serif CJK";' +
         ' src: local("OPPO Serif SC"), local("OPPO_Serif_SC"),' +
-        ' url("/fonts/serif-cjk.ttf") format("truetype");' +
+        ' url("/fonts/serif-cjk.ttf" + bust) format("truetype");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App Noto Serif CJK";' +
-        ' src: url("/fonts/cjk-serif.ttf") format("truetype");' +
+        ' src: url("/fonts/cjk-serif.ttf" + bust) format("truetype");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App Noto Sans CJK";' +
-        ' src: url("/fonts/cjk-sans.ttf") format("truetype");' +
+        ' src: url("/fonts/cjk-sans.ttf" + bust) format("truetype");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App WenKai GB";' +
-        ' src: url("/fonts/wenkai.ttf") format("truetype");' +
+        ' src: url("/fonts/wenkai.ttf" + bust) format("truetype");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App WenYuan Rounded";' +
-        ' src: url("/fonts/wenyuan-rounded.otf");' +
+        ' src: url("/fonts/wenyuan-rounded.otf" + bust);' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App Long Cang";' +
-        ' src: url("/fonts/long-cang.ttf");' +
+        ' src: url("/fonts/long-cang.ttf" + bust);' +
         ' font-display: swap;' + cjkRange + ' }'
     ];
 
@@ -80,7 +92,9 @@
     style.id = 'app-font-cjk';
     style.textContent = faces.join('\n');
     (document.head || document.documentElement).appendChild(style);
-  })();
+  }
+
+  registerCjkFonts();
 
   function applyFont(name) {
     var root = document.documentElement;
@@ -127,43 +141,67 @@
 
     // 中文和英文分开测：有些字体（手写/等宽/窄体）只有英文字形，
     // 拿中文去测会误报「没加载出来」，其实它确实加载了，只是没有中文。
-    Promise.all([
-      document.fonts.load('16px "' + familyName + '"', '中文测试')
-        .then(function (rows) { return !!(rows && rows.length); })
-        .catch(function () { return false; }),
-      document.fonts.load('16px "' + familyName + '"', 'abc')
-        .then(function (rows) { return !!(rows && rows.length); })
-        .catch(function () { return false; })
-    ]).then(function (result) {
+    function probe() {
+      return Promise.all([
+        document.fonts.load('16px "' + familyName + '"', '中文测试')
+          .then(function (rows) { return !!(rows && rows.length); })
+          .catch(function () { return false; }),
+        document.fonts.load('16px "' + familyName + '"', 'abc')
+          .then(function (rows) { return !!(rows && rows.length); })
+          .catch(function () { return false; })
+      ]);
+    }
+
+    // 失败过一次的字体记录：Chrome 会把失败结果记住，不会自己重试，
+    // 所以这里重建 @font-face（带个新地址）再试，最多一次。
+    var retried = false;
+
+    function attempt(result) {
       var hasCjk = result[0];
       var hasLatin = result[1];
 
       if (hasCjk) {
         el.textContent = '字体已加载（含中文）：' + familyName;
-      } else if (hasLatin) {
-        el.textContent = '字体已加载，但这套没有中文字形：' + familyName;
-      } else {
-        // 再翻一下 document.fonts，看这个族在不在、状态是什么，方便排查
-        var detail = '';
-        try {
-          var faces = document.fonts ? Array.from(document.fonts) : [];
-          var hit = faces.filter(function (face) {
-            return face && face.family && face.family.indexOf(familyName.replace(/^"|"$/g, '')) >= 0;
-          });
-          if (!hit.length) {
-            detail = '，@font-face 没注册';
-          } else {
-            detail = '，state=' + hit.map(function (face) {
-              return face.status + (face.error ? '（' + face.error.name + '）' : '');
-            }).join(',');
-          }
-        } catch (error) {
-          detail = '，查状态失败';
-        }
-
-        el.textContent = '字体没加载出来（' + familyName + detail + '）';
+        return;
       }
-    });
+
+      if (hasLatin) {
+        el.textContent = '字体已加载，但这套没有中文字形：' + familyName;
+        return;
+      }
+
+      // 失败：先把 @font-face 重建一遍（带新地址）再试一次
+      if (!retried) {
+        retried = true;
+        cjkFontRetry += 1;
+        registerCjkFonts(true);
+        el.textContent = '字体加载失败，正在重试…';
+        probe().then(attempt);
+        return;
+      }
+
+      // 再翻一下 document.fonts，看这个族在不在、状态是什么，方便排查
+      var detail = '';
+      try {
+        var faces = document.fonts ? Array.from(document.fonts) : [];
+        var hit = faces.filter(function (face) {
+          return face && face.family && face.family.indexOf(familyName.replace(/^"|"$/g, '')) >= 0;
+        });
+        if (!hit.length) {
+          detail = '，@font-face 没注册';
+        } else {
+          detail = '，state=' + hit.map(function (face) {
+            return face.status + (face.error ? '（' + face.error.name + '）' : '');
+          }).join(',');
+        }
+      } catch (error) {
+        detail = '，查状态失败';
+      }
+
+      el.textContent = '字体没加载出来（' + familyName + detail + '）';
+    }
+
+    probe().then(attempt);
   }
 
   // 字号和粗细：字号缩放走 --font-scale（全站字号都乘这个数），
