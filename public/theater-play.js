@@ -362,6 +362,68 @@
   }
 
   // ---------- 插画消息：隐藏 / 显示 / 删除 ----------
+  // 旁白下面的那行小字：这步花了多少 token + 命中了哪些世界书条目
+  // 跟聊天页共用一个开关（localStorage: nocturne-show-meta === '1'）
+  function narrationMetaOf(message) {
+    try {
+      if (localStorage.getItem('nocturne-show-meta') !== '1') return null;
+    } catch (e) {
+      return null;
+    }
+
+    let meta = null;
+
+    try {
+      meta = message && message.meta_json ? JSON.parse(message.meta_json) : null;
+    } catch (e) {
+      meta = null;
+    }
+
+    if (!meta || typeof meta !== 'object') return null;
+
+    const usage = meta.usage && typeof meta.usage === 'object' ? meta.usage : null;
+    const titles = Array.isArray(meta.worldbook_titles)
+      ? meta.worldbook_titles.map((item) => String(item)).filter(Boolean)
+      : [];
+
+    const parts = [];
+
+    if (usage) {
+      const input = Number(usage.prompt_tokens ?? usage.input_tokens) || 0;
+      const output = Number(usage.completion_tokens ?? usage.output_tokens) || 0;
+
+      if (input || output) {
+        const cached = Number(
+          (usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0
+        );
+
+        parts.push(
+          '输入 ' + formatTokenCount(input) + (cached ? '（缓存 ' + formatTokenCount(cached) + '）' : '') +
+          ' · 输出 ' + formatTokenCount(output)
+        );
+      }
+    }
+
+    if (titles.length) {
+      parts.push('世界书命中：' + titles.join('、'));
+    }
+
+    if (!parts.length) return null;
+
+    const line = document.createElement('div');
+    line.className = 'narration-meta';
+    line.textContent = parts.join('　·　');
+    return line;
+  }
+
+  function formatTokenCount(value) {
+    const n = Number(value) || 0;
+
+    if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+    return String(n);
+  }
+
   function imageMetaOf(message) {
     try {
       const meta = message && message.meta_json ? JSON.parse(message.meta_json) : {};
@@ -536,8 +598,30 @@
       card.appendChild(image);
 
       if (message.content) {
+        // 画面描述默认收起：图底下只留一个小按钮，点了才展开文字
         const caption = document.createElement('figcaption');
-        caption.textContent = message.content;
+        caption.classList.add('scene-image-caption');
+
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'scene-caption-toggle';
+        toggle.textContent = '展开描述';
+        toggle.setAttribute('aria-expanded', 'false');
+
+        const text = document.createElement('span');
+        text.className = 'scene-caption-text';
+        text.textContent = message.content;
+        text.hidden = true;
+
+        toggle.addEventListener('click', () => {
+          const open = text.hidden;
+          text.hidden = !open;
+          toggle.textContent = open ? '收起描述' : '展开描述';
+          toggle.setAttribute('aria-expanded', String(open));
+        });
+
+        caption.appendChild(toggle);
+        caption.appendChild(text);
         card.appendChild(caption);
       }
 
@@ -677,6 +761,10 @@
         if (split.choices.length) {
           block.dataset.inlineOptions = '1';
         }
+
+        const meta = narrationMetaOf(message);
+
+        if (meta) story.appendChild(meta);
 
         return;
       }
@@ -2672,33 +2760,132 @@
 
   document.querySelectorAll('[data-panel]').forEach((button) => {
     button.addEventListener('click', () => {
-      openSheet(button.dataset.panel + 'Sheet');
+      const panel = button.dataset.panel;
 
-      if (button.dataset.panel === 'chapters') {
-        renderChapters();
+      if (panel === 'memory') {
+        openSheet('memorySheet');
+        loadMemories();
+        return;
       }
 
-      if (button.dataset.panel === 'album') {
+      openSheet(panel + 'Sheet');
+
+      if (panel === 'album') {
         renderAlbum();
       }
-
-      if (button.dataset.panel === 'draw') {
-        loadDrawRefs();
-      }
-
-      if (button.dataset.panel === 'action') {
-        $('actionText').focus();
-      }
-
-      if (button.dataset.panel === 'direction') {
-        openSheet('directionSheet');
-      }
-
-      if (button.dataset.panel === 'more') {
-        openSheet('moreSheet');
-        renderFabPick();
-      }
     });
+  });
+
+  // 右上角的「⋯」打开「更多」
+  $('moreBtn').addEventListener('click', () => {
+    openSheet('moreSheet');
+    renderFabPick();
+    renderMetaSwitch();
+  });
+
+  // 旁白下面的用量 / 世界书命中：跟聊天页共用同一个开关
+  const SHOW_META_KEY = 'nocturne-show-meta';
+
+  function renderMetaSwitch() {
+    let on = false;
+    try {
+      on = localStorage.getItem(SHOW_META_KEY) === '1';
+    } catch (e) {
+      on = false;
+    }
+
+    document.querySelectorAll('[data-show-meta]').forEach((button) => {
+      button.classList.toggle('on', (button.dataset.showMeta === '1') === on);
+    });
+  }
+
+  document.querySelectorAll('[data-show-meta]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const on = button.dataset.showMeta === '1';
+
+      try {
+        localStorage.setItem(SHOW_META_KEY, on ? '1' : '0');
+      } catch (e) {
+        // 存不下也不影响本次
+      }
+
+      renderMetaSwitch();
+      renderStory();
+    });
+  });
+
+  // 这个剧场用哪些世界书条目
+  $('worldbookBtn').addEventListener('click', () => {
+    openSheet('worldbookSheet');
+    loadWorldbookChoices();
+  });
+
+  async function loadWorldbookChoices() {
+    const list = $('worldbookList');
+    if (!list) return;
+
+    list.textContent = '读取中…';
+
+    try {
+      const response = await fetch('/api/theater/sessions/' + sessionId + '/worldbook');
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) throw new Error(data.error || '读取失败');
+
+      const entries = Array.isArray(data.entries) ? data.entries : [];
+      const selected = Array.isArray(data.selected) ? data.selected : [];
+
+      list.innerHTML = '';
+
+      if (!entries.length) {
+        list.textContent = '这个世界的世界书里还没有条目。';
+        return;
+      }
+
+      entries.forEach((entry) => {
+        const row = document.createElement('label');
+        row.className = 'worldbook-row';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = String(entry.id);
+        checkbox.checked = selected.includes(Number(entry.id));
+
+        const text = document.createElement('span');
+        text.className = 'worldbook-title';
+        text.textContent = entry.title + (Number(entry.enabled) === 1 ? '' : '（已停用）');
+
+        row.appendChild(checkbox);
+        row.appendChild(text);
+        list.appendChild(row);
+      });
+    } catch (error) {
+      list.textContent = '读取失败：' + error.message;
+    }
+  }
+
+  $('worldbookSave').addEventListener('click', async () => {
+    const ids = [];
+
+    document.querySelectorAll('#worldbookList .worldbook-row input:checked').forEach((input) => {
+      ids.push(Number(input.value));
+    });
+
+    try {
+      const response = await fetch('/api/theater/sessions/' + sessionId + '/worldbook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids })
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) throw new Error(data.error || '保存失败');
+
+      closeSheets();
+      alert(ids.length ? '已保存：这个剧场只用你勾的 ' + ids.length + ' 条' : '已保存：全部条目都可用');
+    } catch (error) {
+      alert('保存失败：' + error.message);
+    }
   });
 
   // ---- 剧场记忆 ----

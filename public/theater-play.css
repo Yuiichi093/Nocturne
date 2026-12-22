@@ -102,6 +102,16 @@ html[data-theme="dark"] .play-header {
   white-space: pre-wrap;
 }
 
+/* 旁白下面那行小字：用了多少 token、命中了哪些世界书条目 */
+.narration-meta {
+  margin: -14px 0 22px;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+  line-height: 1.6;
+  letter-spacing: 0;
+  word-break: break-word;
+}
+
 
 .character-block {
   display: flex;
@@ -460,8 +470,8 @@ html[data-theme="dark"] .play-header {
 .dice-fab {
   position: fixed;
   right: 20px;
-  /* 底部导航现在两行，浮动按钮得往上让 */
-  bottom: calc(152px + var(--safe));
+  /* 底部导航现在一行了，浮动按钮贴着它上面 */
+  bottom: calc(150px + var(--safe));
   z-index: 35;
   width: 52px;
   height: 52px;
@@ -494,7 +504,7 @@ html[data-theme="dark"] .play-header {
   bottom: calc(12px + var(--safe));
   z-index: 40;
   display: grid;
-  /* 8 格两行：上面是「写剧情」，下面是「看/管这个剧场」 */
+  /* 4 格一行：修正 / 信息 / 相册 / 记忆 */
   grid-template-columns: repeat(4, 1fr);
   gap: 2px 2px;
   padding: 5px;
@@ -506,18 +516,6 @@ html[data-theme="dark"] .play-header {
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.14);
 }
 
-/* 第二排和第一排之间加一条淡淡的线，两排就不会糊成一团。
-   线画在整个导航上（不是每格一段），中间才是连续的。 */
-.bottom-nav::after {
-  content: '';
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  top: 50%;
-  height: 1px;
-  background: var(--line);
-  pointer-events: none;
-}
 
 html[data-theme="dark"] .bottom-nav {
   background: rgba(28, 28, 30, 0.88);
@@ -669,6 +667,35 @@ html[data-theme="dark"] .bottom-nav {
   font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.65;
 }
+
+/* 画面描述默认收起，图底下先只给一个小按钮 */
+.scene-caption-toggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: calc(12px * var(--font-scale, 1));
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.scene-caption-toggle::after {
+  content: ' ▾';
+}
+
+.scene-caption-toggle[aria-expanded="true"]::after {
+  content: ' ▴';
+}
+
+.scene-caption-text {
+  display: block;
+  margin-top: 8px;
+}
+
+.scene-caption-text[hidden] { display: none; }
 
 .scene-image-skeleton {
   display: grid;
@@ -1218,15 +1245,17 @@ body.sheet-open {
 .fab-draw {
   position: fixed;
   right: 20px;
-  /* 底部导航现在两行，浮动按钮得往上让 */
-  bottom: calc(152px + var(--safe));
+  /* 底部导航现在一行了，浮动按钮贴着它上面 */
+  bottom: calc(150px + var(--safe));
   z-index: 35;
   padding: 0 18px;
   height: 44px;
-  border: 0;
+  border: 1px solid var(--glass-border);
   border-radius: 22px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  color: var(--ink);
   box-shadow: var(--shadow-float);
   font: inherit;
   font-size: calc(13px * var(--font-scale, 1));
@@ -1261,6 +1290,30 @@ body.sheet-open {
   text-align: center;
 }
 
+#worldbookList { white-space: normal; }
+
+.worldbook-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: calc(14px * var(--font-scale, 1));
+}
+
+.worldbook-row input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--ink);
+}
+
+.worldbook-title {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
 .fab-pick-row .ghost.on {
   border-color: var(--ink);
   background: var(--ink);
@@ -1274,19 +1327,22 @@ body.sheet-open {
 }
 
 /* 底部导航变两行，正文要多留一点空间 */
-body .story { padding-bottom: calc(156px + var(--safe)); }
+body .story { padding-bottom: calc(96px + var(--safe)); }
 
 /* 往上跑远了时出现的「回到最新」 */
 .to-latest {
   position: fixed;
-  right: 20px;
-  bottom: calc(212px + var(--safe));
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(84px + var(--safe));
   z-index: 36;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--ink);
-  color: var(--bg);
+  padding: 8px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  color: var(--ink);
   box-shadow: var(--shadow-float);
   font: inherit;
   font-size: calc(12px * var(--font-scale, 1));

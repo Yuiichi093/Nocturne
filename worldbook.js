@@ -7,7 +7,7 @@ function splitKeys(keys) {
     .filter(Boolean);
 }
 
-function getWorldbookContext(worldId, text, limit = 3000) {
+function getWorldbookContext(worldId, text, limit = 3000, onlyIds) {
   const id = Number(worldId || 0);
 
   if (!id) {
@@ -20,9 +20,16 @@ function getWorldbookContext(worldId, text, limit = 3000) {
     ORDER BY priority DESC, id DESC
   `).all(id);
 
+  // 这个剧场只挑了一部分条目时，没用上的就不参与命中
+  const allow = Array.isArray(onlyIds)
+    ? new Set(onlyIds.map((item) => Number(item)).filter((item) => item > 0))
+    : null;
+
+  const pool = allow && allow.size ? rows.filter((row) => allow.has(Number(row.id))) : rows;
+
   const haystack = String(text || '').toLowerCase();
 
-  const hits = rows.filter((row) => {
+  const hits = pool.filter((row) => {
     if (!String(row.content || '').trim()) return false;
 
     if (Number(row.constant) === 1) return true;

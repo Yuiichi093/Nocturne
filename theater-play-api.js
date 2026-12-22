@@ -8,6 +8,29 @@ module.exports = function (app, db) {
     return String(value ?? '').trim();
   }
 
+  function parseMessageMeta(raw) {
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(String(raw));
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  // 剧场的世界书勾选用 JSON 数组存在 worldbook_ids 列里；空 / 坏了都当「不限制」
+  function parseWorldbookIds(raw) {
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(String(raw));
+      if (!Array.isArray(parsed)) return null;
+      const ids = parsed.map((item) => Number(item)).filter((item) => item > 0);
+      return ids.length ? ids : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
   // 模型有时会把推理/创作说明写进正文，例如：
   // （注意：这里出现的人是砂金。接下来可以给用户选项去反应。）
   // 这些不是剧情，必须清掉。
@@ -647,7 +670,12 @@ module.exports = function (app, db) {
     const fallback = ['继续观察', '开口询问', '暂时离开', '做点别的'];
 
     const worldId = Number(script.world_id || getActiveWorldId());
-    const worldbook = getWorldbookContext(worldId, narration + '\n' + script.title);
+    const worldbook = getWorldbookContext(
+      worldId,
+      narration + '\n' + script.title,
+      3000,
+      parseWorldbookIds(session.worldbook_ids)
+    );
     const calendar = getCalendarContext(worldId);
 
     const prompt = [
@@ -1301,7 +1329,7 @@ module.exports = function (app, db) {
       : 40;
 
     const rows = db.prepare(`
-      SELECT id, role, content, created_at
+      SELECT id, role, content, meta_json, created_at
       FROM theater_messages
       WHERE session_id = ?
       ORDER BY id ASC
@@ -1321,7 +1349,8 @@ module.exports = function (app, db) {
           preview: '',
           created_at: row.created_at,
           index: steps.length,
-          text: String(row.content == null ? '' : row.content)
+          text: String(row.content == null ? '' : row.content),
+          meta: parseMessageMeta(row.meta_json)
         };
 
         return;
@@ -1342,6 +1371,27 @@ module.exports = function (app, db) {
 
       step.preview = plain.length > 40 ? plain.slice(0, 40) + '…' : plain;
       delete step.text;
+
+      // 只挑前端要显示的那两项，别把整份 meta 都发下去
+      const meta = step.meta || null;
+      delete step.meta;
+
+      const usage = meta && meta.usage && typeof meta.usage === 'object' ? meta.usage : null;
+
+      step.usage = usage
+        ? {
+            prompt_tokens: Number(usage.prompt_tokens) || 0,
+            completion_tokens: Number(usage.completion_tokens) || 0,
+            total_tokens: Number(usage.total_tokens) || 0,
+            cached_tokens: Number(
+              usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens
+            ) || 0
+          }
+        : null;
+
+      step.worldbook_titles = Array.isArray(meta && meta.worldbook_titles)
+        ? meta.worldbook_titles.map((item) => String(item)).filter(Boolean)
+        : [];
     });
 
     // 太长就只回最近 limit 步；index 还是全局的，前端「第 N 步」不会错位
@@ -1378,6 +1428,58 @@ module.exports = function (app, db) {
     `).all(session.id, like);
 
     res.json({ ok: true, total: rows.length, results: rows });
+  });
+
+  // ---- 这个剧场用哪些世界书条目 ----
+  // 以前剧场一律用当前世界的所有条目；现在可以按剧场单独勾选。
+  app.get('/api/theater/sessions/:id/worldbook', (req, res) => {
+    const session = db.prepare(`
+      SELECT s.id, s.world_id, s.worldbook_ids, sc.world_id AS script_world_id
+      FROM theater_sessions s
+      LEFT JOIN theater_scripts sc ON sc.id = s.script_id
+      WHERE s.id = ?
+    `).get(req.params.id);
+
+    if (!session) {
+      return res.status(404).json({ error: '剧场会话不存在' });
+    }
+
+    const worldId = Number(session.world_id || session.script_world_id || 0) || getActiveWorldId();
+
+    const entries = db.prepare(`
+      SELECT id, title, keys, category, enabled, constant
+      FROM worldbook_entries
+      WHERE world_id = ?
+      ORDER BY priority DESC, id DESC
+    `).all(worldId);
+
+    const selected = parseWorldbookIds(session.worldbook_ids);
+
+    res.json({
+      ok: true,
+      world_id: worldId,
+      entries,
+      selected: selected || [],
+      // 空数组 = 没限制，全部条目都生效
+      restricted: Boolean(selected)
+    });
+  });
+
+  app.post('/api/theater/sessions/:id/worldbook', (req, res) => {
+    const session = db.prepare('SELECT id FROM theater_sessions WHERE id = ?')
+      .get(req.params.id);
+
+    if (!session) {
+      return res.status(404).json({ error: '剧场会话不存在' });
+    }
+
+    const body = req.body || {};
+    const ids = parseWorldbookIds(body.ids);
+
+    db.prepare('UPDATE theater_sessions SET worldbook_ids = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+      .run(ids ? JSON.stringify(ids) : '', session.id);
+
+    res.json({ ok: true, selected: ids || [], restricted: Boolean(ids) });
   });
 
   // ---- 剧场记忆：剧情跑到很后面，模型早把前面的设定忘了 ----
@@ -1563,7 +1665,9 @@ module.exports = function (app, db) {
 
     const worldbook = getWorldbookContext(
       Number(script.world_id || getActiveWorldId()),
-      history.map((row) => row.content).join('\n') + '\n' + action
+      history.map((row) => row.content).join('\n') + '\n' + action,
+      3000,
+      parseWorldbookIds(session.worldbook_ids)
     );
 
     const calendar = getCalendarContext(
@@ -1728,7 +1832,8 @@ module.exports = function (app, db) {
         latency_ms: Date.now() - started,
         context_messages: history.length,
         world_id: Number(script.world_id || getActiveWorldId()),
-        worldbook_hits: worldbook.count
+        worldbook_hits: worldbook.count,
+        worldbook_titles: worldbook.hits
       };
 
       // 旁白 + 选项 + 更新时间必须一起成功，

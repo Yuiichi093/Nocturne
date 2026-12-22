@@ -25,8 +25,8 @@
       <h1 id="scriptTitle">加载中...</h1>
       <p id="scriptSubtitle"></p>
     </div>
-    <!-- 原来右上角那个「⋯」拆进了底部导航，这里只留标题 -->
-    <span class="header-tail"></span>
+    <!-- 「更多」挪到右上角 -->
+    <button class="icon-btn more-btn" id="moreBtn" type="button" aria-label="更多" title="更多">⋯</button>
   </header>
 
   <div class="continue-bar">
@@ -50,14 +50,10 @@
   <button class="fab-draw" id="fabDraw" type="button" hidden>生图</button>
 
   <nav class="bottom-nav">
-    <button data-panel="action" type="button">行动</button>
-    <button data-panel="direction" type="button">走向</button>
-    <button data-panel="draw" type="button">生图</button>
-    <button data-panel="chapters" type="button">章节</button>
     <button data-panel="correct" type="button">修正</button>
     <button data-panel="info" type="button">信息</button>
     <button data-panel="album" type="button">相册</button>
-    <button data-panel="more" type="button">更多</button>
+    <button data-panel="memory" type="button">记忆</button>
   </nav>
 
   <div class="sheet-backdrop" id="sheetBackdrop"></div>
@@ -196,8 +192,29 @@
       </div>
     </div>
 
+    <div class="fab-pick">
+      <span class="fab-pick-label">旁白下方显示</span>
+      <div class="fab-pick-row">
+        <button class="ghost small" type="button" data-show-meta="1">用量 / 世界书命中</button>
+        <button class="ghost small" type="button" data-show-meta="0">不显示</button>
+      </div>
+    </div>
+
+    <button class="more-item worldbook-entry" id="worldbookBtn" type="button">这个剧场用哪些世界书条目</button>
+
     <button class="sheet-btn danger" id="deleteSessionBtn" type="button">删除当前剧情</button>
     <button class="sheet-btn ghost" data-close type="button">关闭</button>
+  </section>
+
+  <section class="sheet" id="worldbookSheet">
+    <div class="sheet-handle"></div>
+    <h2>这个剧场用哪些世界书条目</h2>
+    <p class="sheet-tip">不勾就全部可用；勾了之后，只检索你选的这些条目。</p>
+    <div id="worldbookList" class="sheet-content"></div>
+    <div class="sheet-actions">
+      <button class="sheet-btn ghost" data-close type="button">关闭</button>
+      <button class="sheet-btn" id="worldbookSave" type="button">保存</button>
+    </div>
   </section>
 
   <section class="sheet" id="drawSheet">
