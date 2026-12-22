@@ -37,7 +37,7 @@
   border-radius: 50%;
   background: rgba(0,0,0,.28);
   color: #fff;
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale, 1));
   backdrop-filter: blur(10px);
 }
 
@@ -63,7 +63,7 @@
   border-radius: 22px;
   background: var(--card);
   color: var(--muted);
-  font-size: 24px;
+  font-size: calc(24px * var(--font-scale, 1));
   box-shadow: 0 8px 24px rgba(0,0,0,.12);
 }
 
@@ -83,7 +83,7 @@
 .moments-user-info h2 {
   margin: 0 0 3px;
   overflow: hidden;
-  font-size: 19px;
+  font-size: calc(19px * var(--font-scale, 1));
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -92,7 +92,7 @@
 .moments-user-info p {
   margin: 0;
   overflow: hidden;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.5;
   opacity: .86;
   white-space: nowrap;
@@ -130,7 +130,7 @@
   border-radius: 14px;
   background: var(--bg);
   color: var(--muted);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
 }
 
 .moment-avatar img {
@@ -140,19 +140,19 @@
 }
 
 .moment-name {
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   font-weight: 600;
 }
 
 .moment-sub {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
 }
 
 .moment-content {
   color: var(--ink);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1.8;
   white-space: pre-wrap;
 }
@@ -185,7 +185,7 @@
 
 .moment-time {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
 }
 
 .moment-dots {
@@ -195,7 +195,7 @@
   border-radius: 10px;
   background: var(--soft, #efefef);
   color: var(--muted);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   line-height: 1;
 }
 
@@ -205,7 +205,7 @@
   border-radius: 13px;
   background: var(--soft, #efefef);
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -219,7 +219,7 @@
   padding: 9px 11px;
   border-radius: 13px;
   background: var(--soft, #efefef);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.7;
 }
 
@@ -243,7 +243,7 @@
   border: 1px dashed var(--line);
   border-radius: 24px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.8;
   text-align: center;
 }
@@ -291,14 +291,14 @@
 
 .moment-sheet h2 {
   margin: 0 0 12px;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   font-weight: 600;
 }
 
 .moment-sheet-tip {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.7;
 }
 
@@ -324,7 +324,7 @@
 
 .moment-sheet .field label {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }
 
 .moment-sheet .field input {
@@ -353,7 +353,7 @@
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 500;
   transition: transform .12s ease, background .15s ease;
 }
@@ -386,7 +386,7 @@
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   text-align: left;
 }
 
@@ -403,13 +403,13 @@
   display: block;
   margin-top: 2px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 400;
 }
 
 .ms-row .ms-chevron {
   color: var(--muted);
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   line-height: 1;
 }
 
@@ -422,7 +422,7 @@
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 600;
 }
 
@@ -438,7 +438,7 @@
 
 .ms-identity label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 .ms-identity select {
@@ -449,7 +449,7 @@
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   appearance: none;
   -webkit-appearance: none;
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%23999' d='M6 8 0 0h12z'/%3E%3C/svg%3E");
@@ -556,7 +556,7 @@
 .moments-cover-actions button {
   width: 44px;
   height: 44px;
-  font-size: 26px;
+  font-size: calc(26px * var(--font-scale, 1));
   font-weight: 300;
 }
 
@@ -584,13 +584,13 @@
 
 .home-note-head h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   font-weight: 600;
 }
 
 .home-note-head span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
 }
 
 .home-note-list {
@@ -603,7 +603,7 @@
   padding: 9px 0;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -631,7 +631,7 @@
   gap: 10px;
   padding: 9px 0;
   border-top: 1px solid var(--line);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 
 .home-memo-item:first-child {
@@ -653,7 +653,7 @@
 .home-empty {
   padding: 8px 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 /* moments bottom fade */
@@ -698,7 +698,7 @@
   align-items: center;
   gap: 8px;
   margin: 12px 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
 }
 
 .moment-auto-row input[type="number"] {
@@ -725,7 +725,7 @@
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 500;
   box-shadow: 0 6px 18px rgba(0,0,0,.08);
 }
@@ -767,13 +767,13 @@
 }
 
 .moment-notice-name {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 600;
 }
 
 .moment-notice-text {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.5;
   word-break: break-word;
 }
@@ -781,5 +781,5 @@
 .moment-notice-sub {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }

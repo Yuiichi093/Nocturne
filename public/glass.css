@@ -367,3 +367,9 @@ html[data-theme="dark"] body.app-bg-on .message-row.character .bubble {
 html[data-app-font] body {
   letter-spacing: var(--app-font-tracking, normal);
 }
+/* 字号缩放 + 文字加粗：字号走 --font-scale（各页面的 px 字号都乘它），
+   加粗走 text-stroke（手机上没有别的办法让字真的变粗） */
+html[data-app-font-size] body,
+html[data-app-font-weight] body {
+  -webkit-text-stroke: var(--app-font-stroke, 0px) currentColor;
+}

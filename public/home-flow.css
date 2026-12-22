@@ -67,7 +67,7 @@ body.layout-mode .home-flow-item {
   border-radius: 50%;
   background: rgba(0,0,0,.55);
   color: #fff;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   line-height: 1;
 }
 

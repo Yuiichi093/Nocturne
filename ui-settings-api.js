@@ -3,7 +3,7 @@
 module.exports = function (app, db) {
   const AVATAR_SHAPES = ['circle', 'square'];
   // 全站字体：只给这几个，写进 CSS 变量，没选就是系统默认
-  const APP_FONTS = ['', 'system', 'serif', 'condensed', 'mono', 'casual'];
+  const APP_FONTS = ['', 'system', 'serif', 'noto-serif', 'noto-sans', 'wenkai', 'rounded', 'condensed', 'mono', 'casual'];
   const ALIGNMENTS = ['left', 'center', 'right'];
   const HOME_NOTE_MAX = 500;
   // 省 token 模式的开关和上下文档位：档位只给四个，太少会丢剧情，太多就白烧钱
@@ -27,7 +27,9 @@ module.exports = function (app, db) {
     theater_bg_dim: 'ui_theater_bg_dim',
     app_bg: 'ui_app_bg',
     app_bg_dim: 'ui_app_bg_dim',
-    app_font: 'ui_app_font'
+    app_font: 'ui_app_font',
+    app_font_size: 'ui_app_font_size',
+    app_font_weight: 'ui_app_font_weight'
   };
 
   function readSettings() {
@@ -38,7 +40,8 @@ module.exports = function (app, db) {
         'ui_lean_mode', 'ui_context_limit',
         'ui_theater_lean', 'ui_theater_context_limit', 'ui_theater_fab',
         'ui_theater_bg', 'ui_theater_bg_dim',
-        'ui_app_bg', 'ui_app_bg_dim', 'ui_app_font'
+        'ui_app_bg', 'ui_app_bg_dim', 'ui_app_font',
+        'ui_app_font_size', 'ui_app_font_weight'
       )
     `).all();
 
@@ -86,7 +89,15 @@ module.exports = function (app, db) {
       // 全站字体：存的是字体名（白名单里的），空就是系统默认
       app_font: APP_FONTS.includes(saved[KEYS.app_font])
         ? saved[KEYS.app_font]
-        : ''
+        : '',
+      // 字号缩放百分比：85 到 125，默认 100（原来大小）
+      app_font_size: Number.isFinite(Number(saved[KEYS.app_font_size]))
+        ? Math.min(125, Math.max(85, Number(saved[KEYS.app_font_size]) || 100))
+        : 100,
+      // 加粗档位：0 到 60，默认 0（不加粗）
+      app_font_weight: Number.isFinite(Number(saved[KEYS.app_font_weight]))
+        ? Math.min(60, Math.max(0, Number(saved[KEYS.app_font_weight]) || 0))
+        : 0
     };
   }
 
@@ -242,6 +253,26 @@ module.exports = function (app, db) {
       }
 
       updates.push([KEYS.app_font, font]);
+    }
+
+    if (body.app_font_size !== undefined) {
+      const size = Number(body.app_font_size);
+
+      if (!Number.isFinite(size) || size < 85 || size > 125) {
+        return res.status(400).json({ error: '字号只能是 85 到 125 之间的百分比' });
+      }
+
+      updates.push([KEYS.app_font_size, String(Math.round(size))]);
+    }
+
+    if (body.app_font_weight !== undefined) {
+      const weight = Number(body.app_font_weight);
+
+      if (!Number.isFinite(weight) || weight < 0 || weight > 60) {
+        return res.status(400).json({ error: '粗细只能 0 到 60' });
+      }
+
+      updates.push([KEYS.app_font_weight, String(Math.round(weight))]);
     }
 
     if (body.home_note !== undefined) {

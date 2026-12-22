@@ -51,14 +51,14 @@ button {
 .eyebrow {
   margin: 0 0 6px;
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
 .topbar h1 {
   margin: 0;
-  font-size: 28px;
+  font-size: calc(28px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: 0.04em;
 }
@@ -69,12 +69,12 @@ button {
   align-items: flex-end;
   gap: 4px;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 #clock {
   color: var(--ink);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   letter-spacing: 0.08em;
 }
 
@@ -118,13 +118,13 @@ main {
 
 .hero-label {
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   letter-spacing: 0.2em;
 }
 
 .hero strong {
   max-width: 260px;
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale, 1));
   font-weight: 400;
   line-height: 1.5;
 }
@@ -134,7 +134,7 @@ main {
   justify-content: space-between;
   margin: 26px 0 10px;
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   letter-spacing: 0.12em;
 }
 
@@ -149,7 +149,7 @@ main {
   gap: 16px;
   padding: 16px;
   border-bottom: 1px solid var(--line);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
 }
 
 .card-row:last-child {
@@ -169,7 +169,7 @@ main {
   border: 1px dashed var(--line);
   padding: 34px 18px;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.8;
   text-align: center;
 }
@@ -189,19 +189,19 @@ main {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
 }
 
 .profile h2 {
   margin: 0 0 6px;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   font-weight: 500;
 }
 
 .profile p {
   margin: 0;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 .menu {
@@ -216,7 +216,7 @@ main {
   background: transparent;
   color: var(--ink);
   text-align: left;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
 }
 
 .tabbar {
@@ -241,7 +241,7 @@ main {
   border: 0;
   background: transparent;
   color: var(--ink-soft);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.04em;
 }
 
@@ -268,7 +268,7 @@ main {
   border-radius: 50%;
   background: var(--bg);
   color: var(--ink);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   letter-spacing: 0.06em;
 }
 
@@ -315,7 +315,7 @@ body[data-tab="me"] .world-fab {
 
 .sheet h2 {
   margin: 0 0 16px;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   font-weight: 500;
 }
 
@@ -324,7 +324,7 @@ body[data-tab="me"] .world-fab {
   justify-content: space-between;
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
 }
 
 .world-item small {
@@ -375,14 +375,14 @@ body[data-tab="me"] .world-fab {
   border-radius: 50%;
   background: rgba(0, 0, 0, .55);
   color: #fff;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 22px;
   text-align: center;
   cursor: pointer;
 }
 
 .ref-empty {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   color: var(--text-secondary, #8E8E93);
   line-height: 84px;
   padding-left: 4px;
@@ -390,6 +390,6 @@ body[data-tab="me"] .world-fab {
 
 .ref-hint {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--text-secondary, #8E8E93);
 }

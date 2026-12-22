@@ -21,7 +21,7 @@ html[data-theme="dark"] .home-free-note {
 
 .home-free-note-text {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1.9;
   white-space: pre-wrap;
   word-break: break-word;
@@ -37,7 +37,7 @@ html[data-theme="dark"] .home-free-note {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.9;
   text-align: left;
   cursor: text;
@@ -57,7 +57,7 @@ html[data-theme="dark"] .home-free-note {
   background: var(--bg);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1.9;
   outline: none;
   resize: vertical;
@@ -76,7 +76,7 @@ html[data-theme="dark"] .home-free-note {
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 
 .home-free-note-aligns button.active {
@@ -97,7 +97,7 @@ html[data-theme="dark"] .home-free-note {
   background: var(--ink);
   color: var(--bg);
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
 }
 
 .home-free-note-actions button.ghost {

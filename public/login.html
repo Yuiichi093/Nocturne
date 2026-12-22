@@ -75,14 +75,14 @@
     .eyebrow {
       margin: 0 0 6px;
       color: var(--muted);
-      font-size: 10px;
+      font-size: calc(10px * var(--font-scale, 1));
       letter-spacing: .18em;
       text-transform: uppercase;
     }
 
     h1 {
       margin: 0 0 6px;
-      font-size: 26px;
+      font-size: calc(26px * var(--font-scale, 1));
       font-weight: 500;
       letter-spacing: .03em;
     }
@@ -90,7 +90,7 @@
     .sub {
       margin: 0;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 1.7;
     }
 
@@ -132,7 +132,7 @@
     }
 
     .field label {
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
       color: var(--muted);
     }
 
@@ -153,7 +153,7 @@
     .error {
       margin: 2px 0 10px;
       color: var(--danger);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 1.6;
     }
 
@@ -165,7 +165,7 @@
       border: 1px solid var(--line);
       border-radius: 14px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
       line-height: 1.7;
     }
 
@@ -193,7 +193,7 @@
       border: 0;
       background: transparent;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       text-decoration: underline;
       text-underline-offset: 3px;
     }
@@ -212,13 +212,13 @@
 
     .reset-title {
       margin: 0 0 4px;
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
     }
 
     .reset-note {
       margin: 0 0 12px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
       line-height: 1.7;
     }
 
@@ -227,7 +227,7 @@
     .reset-list {
       margin: 0 0 10px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 2;
     }
 
@@ -240,7 +240,7 @@
       border-radius: 12px;
       background: transparent;
       color: var(--ink);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
     }
 
     /* ---- 找回以前的数据 ---- */
@@ -257,7 +257,7 @@
       border: 0;
       background: transparent;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       text-align: left;
       text-decoration: underline;
       text-underline-offset: 3px;
@@ -282,7 +282,7 @@
 
     .recover-report {
       margin: 12px 0 0;
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 1.8;
     }
 
@@ -309,7 +309,7 @@
       border: 1px solid var(--line);
       border-radius: 14px;
       color: var(--ink);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 1.7;
     }
 
@@ -326,7 +326,7 @@
     .foot {
       margin: 16px 0 0;
       color: var(--muted);
-      font-size: 10px;
+      font-size: calc(10px * var(--font-scale, 1));
       text-align: center;
       letter-spacing: .04em;
     }

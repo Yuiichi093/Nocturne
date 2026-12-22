@@ -58,27 +58,27 @@
       border-radius: 50%;
       background: var(--accent-ink);
       color: var(--accent);
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
       font-weight: 700;
     }
 
     .identity-card h2 {
       margin: 0 0 4px;
       padding-right: 34px;
-      font-size: 20px;
+      font-size: calc(20px * var(--font-scale, 1));
       font-weight: 650;
       letter-spacing: -0.015em;
     }
 
     .identity-card .role {
       margin: 0 0 10px;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       opacity: 0.7;
     }
 
     .identity-card .desc {
       margin: 0;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       line-height: 1.7;
       opacity: 0.62;
     }
@@ -94,7 +94,7 @@
       border-radius: 50%;
       background: var(--fill);
       color: inherit;
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
     }
 
     .identity-card.selected .edit-btn {
@@ -111,7 +111,7 @@
       background: var(--fill);
       color: var(--ink);
       font: inherit;
-      font-size: 15px;
+      font-size: calc(15px * var(--font-scale, 1));
       font-weight: 500;
     }
 
@@ -143,7 +143,7 @@
       background: var(--accent);
       color: var(--accent-ink);
       font: inherit;
-      font-size: 16px;
+      font-size: calc(16px * var(--font-scale, 1));
       font-weight: 590;
     }
 
@@ -151,7 +151,7 @@
       min-height: 38px;
       background: transparent;
       color: var(--muted);
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
       font-weight: 500;
     }
 
@@ -160,7 +160,7 @@
     .session-section-title {
       margin: 26px 4px 10px;
       color: var(--muted);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       font-weight: 500;
     }
 
@@ -178,7 +178,7 @@
     }
 
     .session-title {
-      font-size: 16px;
+      font-size: calc(16px * var(--font-scale, 1));
       font-weight: 600;
       letter-spacing: -0.01em;
     }
@@ -186,19 +186,19 @@
     .session-sub {
       margin-top: 4px;
       color: var(--muted);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .session-details {
       margin-top: 12px;
       color: var(--ink-soft);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .session-details summary {
       cursor: pointer;
       color: var(--muted);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       list-style: none;
     }
 
@@ -220,7 +220,7 @@
     .session-details p {
       margin: 10px 0 12px;
       color: var(--muted);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       line-height: 1.7;
       white-space: pre-wrap;
     }
@@ -238,7 +238,7 @@
       background: var(--fill);
       color: var(--ink);
       font: inherit;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       font-weight: 500;
     }
 
@@ -249,7 +249,7 @@
     .identity-details {
       margin-top: 10px;
       color: inherit;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .identity-details summary {
@@ -272,7 +272,7 @@
       padding: 2px 7px;
       border-radius: 999px;
       background: var(--fill);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
       font-weight: 500;
       opacity: 0.72;
       vertical-align: middle;
@@ -315,12 +315,12 @@
       border-radius: 50%;
       background: rgba(0, 0, 0, 0.55);
       color: #fff;
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 20px;
     }
 
     .ref-empty {
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       opacity: 0.55;
     }
 
@@ -338,7 +338,7 @@
       background: var(--fill);
       color: var(--ink);
       font: inherit;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .import-row {
@@ -353,7 +353,7 @@
       background: var(--fill);
       color: var(--ink);
       font: inherit;
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
       font-weight: 500;
     }
 
@@ -377,7 +377,7 @@
       background: var(--fill);
       color: var(--ink-soft);
       font: inherit;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .picker-world {
@@ -386,14 +386,14 @@
 
     .picker-world h3 {
       margin: 0 0 10px;
-      font-size: 15px;
+      font-size: calc(15px * var(--font-scale, 1));
       font-weight: 650;
     }
 
     .picker-label {
       margin: 12px 4px 8px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
     }
 
     .picker-item {
@@ -421,7 +421,7 @@
       border-radius: 12px;
       background: var(--fill);
       color: var(--muted);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .picker-avatar img {
@@ -431,7 +431,7 @@
     }
 
     .picker-name {
-      font-size: 15px;
+      font-size: calc(15px * var(--font-scale, 1));
       font-weight: 500;
     }
 
@@ -439,7 +439,7 @@
       margin-top: 2px;
       overflow: hidden;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 1.5;
       white-space: nowrap;
       text-overflow: ellipsis;
@@ -454,7 +454,7 @@
       background: var(--accent);
       color: var(--accent-ink);
       font: inherit;
-      font-size: 16px;
+      font-size: calc(16px * var(--font-scale, 1));
       font-weight: 590;
     }
   </style>
@@ -1306,7 +1306,7 @@
     padding: 4px 6px;
     border: 1px solid rgba(0, 0, 0, 0.12);
     border-radius: 6px;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     background: #fff;
     box-sizing: border-box;
   }

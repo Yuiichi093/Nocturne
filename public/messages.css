@@ -50,7 +50,7 @@ html[data-theme="dark"] .chat-row.pinned {
   border-radius: 14px;
   background: var(--bg);
   color: var(--muted);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
 }
 
 .chat-avatar img {
@@ -68,7 +68,7 @@ html[data-theme="dark"] .chat-row.pinned {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   font-weight: 500;
 }
 
@@ -76,7 +76,7 @@ html[data-theme="dark"] .chat-row.pinned {
   margin-top: 4px;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -90,7 +90,7 @@ html[data-theme="dark"] .chat-row.pinned {
 
 .chat-time {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   white-space: nowrap;
 }
 
@@ -99,7 +99,7 @@ html[data-theme="dark"] .chat-row.pinned {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
 }
 
 .pin-btn.active {
@@ -111,13 +111,13 @@ html[data-theme="dark"] .chat-row.pinned {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   font-weight: 400;
 }
 
 .chat-empty {
   padding: 30px 16px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   text-align: center;
 }

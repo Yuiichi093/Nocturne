@@ -67,14 +67,14 @@
     .eyebrow {
       margin: 0 0 5px;
       color: var(--muted);
-      font-size: 10px;
+      font-size: calc(10px * var(--font-scale, 1));
       letter-spacing: .18em;
       text-transform: uppercase;
     }
 
     .topbar h1 {
       margin: 0;
-      font-size: 28px;
+      font-size: calc(28px * var(--font-scale, 1));
       font-weight: 500;
       letter-spacing: .03em;
     }
@@ -82,14 +82,14 @@
     .clock {
       text-align: right;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
       line-height: 1.5;
     }
 
     #clock {
       display: block;
       color: var(--ink);
-      font-size: 15px;
+      font-size: calc(15px * var(--font-scale, 1));
       letter-spacing: .08em;
     }
 
@@ -183,13 +183,13 @@
       inset: 0;
       display: grid;
       place-items: center;
-      font-size: 28px;
+      font-size: calc(28px * var(--font-scale, 1));
       color: #777777;
     }
 
     .profile-card h2 {
       margin: 0 0 4px;
-      font-size: 22px;
+      font-size: calc(22px * var(--font-scale, 1));
       font-weight: 600;
       letter-spacing: .02em;
     }
@@ -197,13 +197,13 @@
     .handle {
       margin: 0 0 12px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
     }
 
     .bio {
       margin: 0 auto 12px;
       max-width: 280px;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       line-height: 1.7;
     }
 
@@ -213,7 +213,7 @@
       align-items: center;
       margin: 0;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .app-grid {
@@ -242,12 +242,12 @@
       background: var(--card);
       border: 1px solid var(--line);
       backdrop-filter: blur(14px);
-      font-size: 22px;
+      font-size: calc(22px * var(--font-scale, 1));
       box-shadow: 0 8px 22px rgba(0,0,0,.06);
     }
 
     .app-icon span:last-child {
-      font-size: 10px;
+      font-size: calc(10px * var(--font-scale, 1));
       color: var(--muted);
     }
 
@@ -258,7 +258,7 @@
       border-radius: 28px;
       background: var(--card);
       color: var(--muted);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       line-height: 1.9;
       text-align: center;
     }
@@ -273,7 +273,7 @@
 
     .settings-card h2 {
       margin: 0 0 14px;
-      font-size: 16px;
+      font-size: calc(16px * var(--font-scale, 1));
       font-weight: 600;
     }
 
@@ -283,12 +283,12 @@
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 14px;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .account-row span:first-child {
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .account-row strong {
@@ -300,7 +300,7 @@
     .account-msg {
       margin: 12px 0 0;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
       line-height: 1.6;
     }
 
@@ -311,7 +311,7 @@
     }
 
     .field label {
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
       color: var(--muted);
     }
 
@@ -365,7 +365,7 @@
       border-radius: 18px;
       background: transparent;
       color: var(--muted);
-      font-size: 10px;
+      font-size: calc(10px * var(--font-scale, 1));
       letter-spacing: .02em;
     }
 
@@ -390,7 +390,7 @@
       border-radius: 999px;
       background: #111;
       color: #fff;
-      font-size: 10px;
+      font-size: calc(10px * var(--font-scale, 1));
       font-weight: 600;
       line-height: 16px;
       text-align: center;
@@ -413,7 +413,7 @@
       border-radius: 999px;
       background: var(--ink);
       color: var(--bg);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       opacity: 0;
       pointer-events: none;
       transition: .2s;
@@ -429,7 +429,7 @@
       justify-content: space-between;
       gap: 12px;
       margin: 6px 0 10px;
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
     }
 
     .app-font-row select {
@@ -441,7 +441,7 @@
       background: var(--card);
       color: var(--ink);
       font: inherit;
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
     }
 
     .app-bg-row {
@@ -449,7 +449,7 @@
       align-items: center;
       gap: 12px;
       margin-top: 14px;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       color: var(--muted);
     }
 
@@ -512,7 +512,7 @@
     .update-status {
       margin: 8px 0 0;
       min-height: 18px;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       color: var(--muted);
     }
 
@@ -522,7 +522,7 @@
 
     .update-note {
       margin: 0 0 8px;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       line-height: 1.75;
       color: var(--muted);
       white-space: pre-wrap;
@@ -546,7 +546,7 @@
       border: 0;
       background: transparent;
       color: var(--ink);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       text-decoration: underline;
     }
   </style>
@@ -688,13 +688,25 @@
           <label class="app-font-row">
             <span>字体</span>
             <select id="appFont">
-              <option value="system">系统默认</option>
-              <option value="serif">衬线（宋体感）</option>
+              <option value="system">系统默认（OPPO Sans）</option>
+              <option value="serif">衬线（OPPO Serif）</option>
+              <option value="noto-serif">Noto 宋体</option>
+              <option value="noto-sans">Noto 黑体</option>
+              <option value="wenkai">霞鹜文楷</option>
+              <option value="rounded">文渊圆体</option>
               <option value="condensed">窄体</option>
               <option value="mono">等宽</option>
               <option value="casual">手写</option>
             </select>
           </label>
+          <div class="app-bg-row">
+            <span>字号</span>
+            <input id="appFontSize" type="range" min="85" max="125" step="5" value="100">
+          </div>
+          <div class="app-bg-row">
+            <span>粗细</span>
+            <input id="appFontWeight" type="range" min="0" max="60" step="10" value="0">
+          </div>
           <button class="ghost-btn" id="themeToggle" type="button">
             切换夜间模式
           </button>

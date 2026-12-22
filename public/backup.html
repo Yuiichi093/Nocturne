@@ -41,12 +41,12 @@
       border-radius: 50%;
       background: transparent;
       color: var(--ink);
-      font-size: 18px;
+      font-size: calc(18px * var(--font-scale, 1));
     }
 
     h1 {
       margin: 0;
-      font-size: 28px;
+      font-size: calc(28px * var(--font-scale, 1));
       font-weight: 500;
     }
 
@@ -60,14 +60,14 @@
 
     .card h2 {
       margin: 0 0 8px;
-      font-size: 16px;
+      font-size: calc(16px * var(--font-scale, 1));
       font-weight: 600;
     }
 
     .card p {
       margin: 0 0 14px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 1.8;
     }
 
@@ -100,7 +100,7 @@
       border-radius: 14px;
       background: rgba(0,0,0,.05);
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 1.7;
       white-space: pre-wrap;
     }

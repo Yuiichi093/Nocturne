@@ -37,25 +37,46 @@
   var FONT_STACKS = {
     system: '',
     serif: '"App Serif CJK", "OPPO Serif SC", "OPPO_Serif_SC", "Noto Serif CJK SC", serif',
+    'noto-serif': '"App Noto Serif CJK", "Noto Serif CJK SC", serif',
+    'noto-sans': '"App Noto Sans CJK", "Noto Sans CJK SC", sans-serif',
+    wenkai: '"App WenKai GB", "LXGW WenKai GB Lite", "Klee One", cursive',
+    rounded: '"App WenYuan Rounded", "WenYuan Rounded SC", sans-serif',
     condensed: '"sans-serif-condensed", sans-serif-condensed, sans-serif',
     mono: 'monospace',
     casual: '"casual", cursive'
   };
 
-  // 把系统里的中文衬线字体注册进来。它没登记进 fonts.xml，写名字找不到，
+  // 把系统里的中文字体注册进来。它们大多没登记进 fonts.xml，写名字找不到，
   // 所以服务端直接从 /system/fonts 读出来发给我们（见 font-api.js）。
-  (function registerSerifCjk() {
-    if (document.getElementById('app-font-serif-cjk')) return;
+  (function registerCjkFonts() {
+    if (document.getElementById('app-font-cjk')) return;
+
+    var cjkRange =
+      ' unicode-range: U+2E80-2EFF, U+3000-303F, U+3400-4DBF,' +
+      ' U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;';
+
+    var faces = [
+      '@font-face { font-family: "App Serif CJK";' +
+        ' src: local("OPPO Serif SC"), local("OPPO_Serif_SC"),' +
+        ' url("/fonts/serif-cjk.ttf") format("truetype");' +
+        ' font-display: swap;' + cjkRange + ' }',
+      '@font-face { font-family: "App Noto Serif CJK";' +
+        ' src: url("/fonts/cjk-serif.ttf") format("truetype");' +
+        ' font-display: swap;' + cjkRange + ' }',
+      '@font-face { font-family: "App Noto Sans CJK";' +
+        ' src: url("/fonts/cjk-sans.ttf") format("truetype");' +
+        ' font-display: swap;' + cjkRange + ' }',
+      '@font-face { font-family: "App WenKai GB";' +
+        ' src: url("/fonts/wenkai.ttf") format("truetype");' +
+        ' font-display: swap;' + cjkRange + ' }',
+      '@font-face { font-family: "App WenYuan Rounded";' +
+        ' src: url("/fonts/wenyuan-rounded.otf") format("opentype");' +
+        ' font-display: swap;' + cjkRange + ' }'
+    ];
 
     var style = document.createElement('style');
-    style.id = 'app-font-serif-cjk';
-    style.textContent =
-      '@font-face { font-family: "App Serif CJK";' +
-      ' src: local("OPPO Serif SC"), local("OPPO_Serif_SC"),' +
-      ' url("/fonts/serif-cjk.ttf") format("truetype");' +
-      ' font-display: swap;' +
-      ' unicode-range: U+2E80-2EFF, U+3000-303F, U+3400-4DBF,' +
-      ' U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF; }';
+    style.id = 'app-font-cjk';
+    style.textContent = faces.join('\n');
     (document.head || document.documentElement).appendChild(style);
   })();
 
@@ -69,7 +90,7 @@
       root.style.removeProperty('--app-font');
     }
     // 光换字体族在手机上看不太出差别，衬线体 / 等宽顺手调一下字距
-    if (name === 'serif') {
+    if (name === 'serif' || name === 'noto-serif') {
       root.style.setProperty('--app-font-tracking', '0.02em');
     } else if (name === 'mono') {
       root.style.setProperty('--app-font-tracking', '0.01em');
@@ -78,6 +99,39 @@
     }
 
     root.setAttribute('data-app-font', name || 'system');
+  }
+
+  // 字号和粗细：字号缩放走 --font-scale（全站字号都乘这个数），
+  // 粗细用 text-stroke 往上加，手机上没有别的办法让字真的变粗。
+  function applySize(percent) {
+    var root = document.documentElement;
+    var value = Number(percent);
+
+    if (!isFinite(value) || value <= 0) value = 100;
+    root.style.setProperty('--font-scale', String(value / 100));
+    root.setAttribute('data-app-font-size', String(value));
+
+    var slider = document.getElementById('appFontSize');
+    if (slider) slider.value = String(value);
+  }
+
+  function applyWeight(step) {
+    var root = document.documentElement;
+    var value = Number(step);
+
+    if (!isFinite(value) || value < 0) value = 0;
+    if (value > 60) value = 60;
+
+    // 0 就是不加粗，1 档 = 0.01px，最多 0.6px，再多字就糊了
+    if (value > 0) {
+      root.style.setProperty('--app-font-stroke', String(value / 100) + 'px');
+    } else {
+      root.style.removeProperty('--app-font-stroke');
+    }
+    root.setAttribute('data-app-font-weight', String(value));
+
+    var slider = document.getElementById('appFontWeight');
+    if (slider) slider.value = String(value);
   }
 
   function load() {
@@ -90,6 +144,8 @@
         if (!isFinite(dim)) dim = 30;
         apply(bg, dim);
         applyFont(settings.app_font || 'system');
+        applySize(settings.app_font_size);
+        applyWeight(settings.app_font_weight);
         window.__nocturneAppBg = { bg: bg, dim: dim, apply: apply };
         var fontSelect = document.getElementById('appFont');
         if (fontSelect) fontSelect.value = settings.app_font || 'system';
@@ -105,7 +161,37 @@
     var dim = document.getElementById('appBgDim');
     var status = document.getElementById('appBgStatus');
 
-    // 字体控件只出现在首页，其它页面没有就跳过
+    // 字体 / 字号 / 粗细控件只出现在首页，其它页面没有就跳过
+    var sizeSlider = document.getElementById('appFontSize');
+    if (sizeSlider) {
+      sizeSlider.addEventListener('input', function () {
+        applySize(sizeSlider.value);
+      });
+      sizeSlider.addEventListener('change', function () {
+        applySize(sizeSlider.value);
+        fetch('/api/settings/ui', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ app_font_size: Number(sizeSlider.value) })
+        }).catch(function () {});
+      });
+    }
+
+    var weightSlider = document.getElementById('appFontWeight');
+    if (weightSlider) {
+      weightSlider.addEventListener('input', function () {
+        applyWeight(weightSlider.value);
+      });
+      weightSlider.addEventListener('change', function () {
+        applyWeight(weightSlider.value);
+        fetch('/api/settings/ui', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ app_font_weight: Number(weightSlider.value) })
+        }).catch(function () {});
+      });
+    }
+
     var fontSelect = document.getElementById('appFont');
     if (fontSelect) {
       fontSelect.addEventListener('change', function () {

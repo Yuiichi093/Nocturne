@@ -2,7 +2,7 @@
 
 .usage-card .usage-amount {
   margin: 0;
-  font-size: 26px;
+  font-size: calc(26px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: -.02em;
 }
@@ -10,7 +10,7 @@
 .usage-card .usage-sub {
   margin: 6px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -28,7 +28,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.4;
 }
 
@@ -55,7 +55,7 @@
   justify-content: space-between;
   gap: 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -71,7 +71,7 @@
 .usage-empty {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -84,7 +84,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 .usage-more[aria-expanded="true"] {
@@ -107,7 +107,7 @@
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: 13px;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -130,7 +130,7 @@
 .usage-error {
   margin: 12px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.6;
 }
 

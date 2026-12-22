@@ -41,20 +41,20 @@
       border-radius: 50%;
       background: transparent;
       color: var(--ink);
-      font-size: 18px;
+      font-size: calc(18px * var(--font-scale, 1));
     }
 
     h1 {
       flex: 1;
       margin: 0;
-      font-size: 28px;
+      font-size: calc(28px * var(--font-scale, 1));
       font-weight: 500;
     }
 
     .world-label {
       margin: 0 0 16px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .tabs {
@@ -75,7 +75,7 @@
       background: transparent;
       color: var(--muted);
       font: inherit;
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
     }
 
     .tabs button.active {
@@ -92,7 +92,7 @@
       align-items: center;
       margin: 0 0 10px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .section-head button {
@@ -102,7 +102,7 @@
       background: var(--ink);
       color: var(--bg);
       font: inherit;
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .list {
@@ -126,14 +126,14 @@
     }
 
     .item-name {
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
       font-weight: 600;
     }
 
     .item-sub {
       margin-top: 4px;
       color: var(--muted);
-      font-size: 10px;
+      font-size: calc(10px * var(--font-scale, 1));
       line-height: 1.5;
     }
 
@@ -156,7 +156,7 @@
       background: transparent;
       color: var(--ink);
       font: inherit;
-      font-size: 10px;
+      font-size: calc(10px * var(--font-scale, 1));
     }
 
     .birthday-input {
@@ -168,7 +168,7 @@
       color: var(--ink);
       outline: none;
       font: inherit;
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .avatar {
@@ -182,7 +182,7 @@
       border-radius: 13px;
       background: var(--bg);
       color: var(--muted);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .avatar img {
@@ -196,7 +196,7 @@
       border: 1px dashed var(--line);
       border-radius: 22px;
       color: var(--muted);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
       line-height: 1.8;
       text-align: center;
     }
@@ -204,7 +204,7 @@
     .note {
       margin: 14px 0 0;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
       line-height: 1.7;
     }
 
@@ -228,7 +228,7 @@
 
     .modal h2 {
       margin: 0 0 14px;
-      font-size: 20px;
+      font-size: calc(20px * var(--font-scale, 1));
       font-weight: 600;
     }
 
@@ -240,7 +240,7 @@
 
     .field label {
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .field input {
@@ -259,7 +259,7 @@
       justify-content: space-between;
       align-items: center;
       margin: 10px 0;
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .check-row input {
@@ -291,7 +291,7 @@
     #status {
       margin-top: 10px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
   </style>
   <link rel="stylesheet" href="/glass.css">

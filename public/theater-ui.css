@@ -64,7 +64,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -100,7 +100,7 @@ header {
 header h1 {
   flex: 1;
   margin: 0;
-  font-size: 32px;
+  font-size: calc(32px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: -0.022em;
   line-height: 1.2;
@@ -117,7 +117,7 @@ header h1 {
   border-radius: 50%;
   background: var(--fill);
   color: var(--ink);
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   line-height: 1;
 }
 
@@ -126,7 +126,7 @@ header h1 {
 .section-label {
   margin: 26px 4px 10px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: 0.01em;
 }
@@ -134,7 +134,7 @@ header h1 {
 .tip {
   margin: 6px 4px 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.7;
 }
 
@@ -144,7 +144,7 @@ header h1 {
   background: var(--card);
   box-shadow: var(--shadow-card);
   color: var(--muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1.8;
   text-align: center;
 }
@@ -171,7 +171,7 @@ header h1 {
   border-radius: var(--r-btn);
   background: var(--fill);
   color: var(--ink);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 590;
   letter-spacing: -0.01em;
 }
@@ -195,7 +195,7 @@ header h1 {
 .btn.small {
   min-height: 38px;
   padding: 0 14px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   font-weight: 500;
 }
 
@@ -214,7 +214,7 @@ header h1 {
 .field label {
   margin-left: 4px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 500;
 }
 
@@ -228,7 +228,7 @@ header h1 {
   background: var(--field-bg);
   color: var(--ink);
   font-family: inherit;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   line-height: 1.6;
   outline: none;
   appearance: none;
@@ -254,7 +254,7 @@ header h1 {
 #status {
   margin-top: 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 
 /* ---------- 底部弹层 ---------- */
@@ -325,7 +325,7 @@ header h1 {
 .sheet h2,
 .picker-sheet h2 {
   margin: 0 0 6px;
-  font-size: 22px;
+  font-size: calc(22px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -333,14 +333,14 @@ header h1 {
 .sheet-tip {
   margin: 0 0 16px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.7;
 }
 
 .sheet-content {
   margin-bottom: 16px;
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1.85;
   white-space: pre-wrap;
 }
@@ -354,7 +354,7 @@ header h1 {
   background: var(--field-bg);
   color: var(--ink);
   font-family: inherit;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   line-height: 1.7;
   outline: none;
   resize: vertical;
@@ -375,7 +375,7 @@ header h1 {
   border-radius: var(--r-btn);
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 590;
 }
 
@@ -406,7 +406,7 @@ header h1 {
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 30px;
+  font-size: calc(30px * var(--font-scale, 1));
   font-weight: 300;
   line-height: 1;
   box-shadow: var(--shadow-float);
@@ -421,7 +421,7 @@ header h1 {
   border-radius: var(--r-btn);
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 590;
 }
 

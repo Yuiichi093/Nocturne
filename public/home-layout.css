@@ -35,7 +35,7 @@ body.layout-mode [data-home-card] {
 
 .layout-banner span {
   flex: 1;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   color: var(--muted);
   line-height: 1.5;
 }
@@ -47,7 +47,7 @@ body.layout-mode [data-home-card] {
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }
 
 .layout-banner button.primary {
@@ -96,7 +96,7 @@ body.layout-mode [data-home-card] {
 
 .home-bg-sheet h2 {
   margin: 0 0 14px;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   font-weight: 600;
 }
 
@@ -104,7 +104,7 @@ body.layout-mode [data-home-card] {
   display: block;
   margin-bottom: 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }
 
 .home-bg-sheet input[type="range"] {
@@ -170,7 +170,7 @@ body.layout-mode [data-home-card] {
   place-items: center;
   padding: 20px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.7;
   text-align: center;
 }
@@ -191,7 +191,7 @@ body.layout-mode [data-home-card] {
   background: rgba(0,0,0,.35);
   color: #fff;
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   backdrop-filter: blur(10px);
 }
 
@@ -262,7 +262,7 @@ body.layout-mode .home-float-image {
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 .home-image-ratio-list button.active {
@@ -291,7 +291,7 @@ body.layout-mode .home-float-image {
   border-radius: 50%;
   background: rgba(0,0,0,.55);
   color: #fff;
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale, 1));
   line-height: 1;
 }
 

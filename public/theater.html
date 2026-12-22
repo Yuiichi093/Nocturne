@@ -35,7 +35,7 @@
 
     .script-card h2 {
       margin: 0 0 4px;
-      font-size: 20px;
+      font-size: calc(20px * var(--font-scale, 1));
       font-weight: 650;
       letter-spacing: -0.015em;
     }
@@ -43,13 +43,13 @@
     .script-card .sub {
       margin: 0 0 14px;
       color: var(--muted);
-      font-size: 13px;
+      font-size: calc(13px * var(--font-scale, 1));
     }
 
     .script-card .premise {
       margin: 0 0 20px;
       color: var(--ink-soft);
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
       line-height: 1.78;
       /* 只留 3 行预览，太长的背景不再占满整屏 */
       display: -webkit-box;
@@ -71,7 +71,7 @@
       border-radius: 14px;
       background: var(--accent);
       color: var(--accent-ink);
-      font-size: 15px;
+      font-size: calc(15px * var(--font-scale, 1));
       font-weight: 590;
     }
 
@@ -93,7 +93,7 @@
       border: 0;
       background: none;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       text-align: left;
       text-decoration: underline;
       text-underline-offset: 3px;
@@ -102,7 +102,7 @@
     .recover-hint {
       margin: -4px 0 12px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 1.6;
     }
 
@@ -127,14 +127,14 @@
     }
 
     .recover-row .recover-title {
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale, 1));
       font-weight: 600;
     }
 
     .recover-row .recover-sub {
       margin-top: 4px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .script-actions .danger {

@@ -61,7 +61,7 @@ body {
   border-radius: 50%;
   background: transparent;
   color: var(--ink);
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   line-height: 1;
 }
 
@@ -77,7 +77,7 @@ body {
   border-radius: 12px;
   background: var(--card);
   color: var(--muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   cursor: pointer;
   transition: transform .12s ease;
 }
@@ -101,7 +101,7 @@ body {
 .header-title h1 {
   margin: 0;
   overflow: hidden;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -111,7 +111,7 @@ body {
   margin: 3px 0 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -125,7 +125,7 @@ body {
 .date-separator {
   margin: 14px 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   text-align: center;
 }
 
@@ -167,7 +167,7 @@ body {
   max-width: 100%;
   padding: 10px 12px 18px;
   border-radius: 18px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
@@ -192,7 +192,7 @@ body {
   border-radius: 999px;
   background: var(--card);
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }
 
 .bubble-time {
@@ -200,7 +200,7 @@ body {
   right: 8px;
   bottom: 4px;
   color: currentColor;
-  font-size: 8px;
+  font-size: calc(8px * var(--font-scale, 1));
   opacity: .5;
   white-space: nowrap;
 }
@@ -208,7 +208,7 @@ body {
 .message-meta {
   margin-top: 5px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   line-height: 1.5;
   word-break: break-all;
 }
@@ -311,7 +311,7 @@ body {
 
 .menu-sheet h2 {
   margin: 0 0 14px;
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale, 1));
   font-weight: 600;
 }
 
@@ -323,7 +323,7 @@ body {
 
 .field label {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }
 
 .field select,
@@ -351,7 +351,7 @@ body {
   justify-content: space-between;
   gap: 12px;
   margin: 12px 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 
 .row input[type="checkbox"] {
@@ -417,7 +417,7 @@ body {
 
 .edit-box h2 {
   margin: 0 0 12px;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 600;
 }
 
@@ -490,7 +490,7 @@ body {
   border-radius: 12px;
   background: var(--card);
   color: var(--muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
 }
 
 .msg-avatar img {
@@ -502,7 +502,7 @@ body {
 .message-time {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   line-height: 1.4;
 }
 
@@ -530,7 +530,7 @@ body {
   background: var(--nav);
   color: var(--ink);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   backdrop-filter: blur(14px);
 }
 
@@ -547,7 +547,7 @@ body {
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.7;
   text-align: left;
   white-space: pre-wrap;
@@ -564,7 +564,7 @@ body {
   border-radius: 50%;
   background: var(--nav);
   color: var(--ink);
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale, 1));
   line-height: 1;
   backdrop-filter: blur(14px);
 }
@@ -584,13 +584,13 @@ body {
   background: var(--nav);
   color: var(--muted);
   font: inherit;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   backdrop-filter: blur(12px);
 }
 
 .variant-nav .variant-arrow {
   color: var(--ink);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   line-height: 1;
 }
 
@@ -629,7 +629,7 @@ body {
 
 .variant-sheet h2 {
   margin: 0 0 12px;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   font-weight: 600;
 }
 
@@ -642,7 +642,7 @@ body {
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.7;
   text-align: left;
   white-space: pre-wrap;
@@ -671,7 +671,7 @@ body {
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }
 
 .narration-input-wrap {
@@ -706,7 +706,7 @@ body.narration-open .messages {
   padding: 8px 10px;
   border-left: 2px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.7;
   white-space: pre-wrap;
 }
@@ -738,7 +738,7 @@ body.narration-open .messages {
   border-radius: 50%;
   background: transparent;
   color: var(--ink);
-  font-size: 22px;
+  font-size: calc(22px * var(--font-scale, 1));
   line-height: 1;
 }
 
@@ -751,7 +751,7 @@ body.narration-open .messages {
 .narration-hint {
   margin-top: 5px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   text-align: right;
 }
 
@@ -799,7 +799,7 @@ body.narration-open .messages {
   border-radius: 50%;
   background: var(--card);
   color: var(--ink);
-  font-size: 19px;
+  font-size: calc(19px * var(--font-scale, 1));
   line-height: 1;
   display: grid;
   place-items: center;
@@ -825,7 +825,7 @@ body.narration-open .messages {
   height: 40px;
   padding: 0;
   border-radius: 20px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: .02em;
 }
@@ -838,7 +838,7 @@ body.narration-open .messages {
 .chat-sheet-tip {
   margin: -6px 0 12px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -868,7 +868,7 @@ body.narration-open .messages {
   color: var(--ink);
   outline: none;
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.7;
   resize: vertical;
 }
@@ -887,7 +887,7 @@ body.narration-open .messages {
   background: var(--bg);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.7;
   text-align: left;
   white-space: pre-wrap;
@@ -902,7 +902,7 @@ body.narration-open .messages {
   display: block;
   margin-bottom: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 .regen-card.current {
@@ -942,7 +942,7 @@ body.narration-open .messages {
   padding: 3px 4px;
   background: rgba(0,0,0,.55);
   color: #fff;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   line-height: 1.3;
   text-align: center;
   white-space: nowrap;
@@ -960,7 +960,7 @@ body.narration-open .messages {
   border-radius: 50%;
   background: rgba(0,0,0,.6);
   color: #fff;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1;
   display: grid;
   place-items: center;
@@ -970,7 +970,7 @@ body.narration-open .messages {
   grid-column: 1 / -1;
   padding: 18px 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   text-align: center;
 }
 
@@ -1017,7 +1017,7 @@ body.chat-avatar-square .header-avatar img {
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.4;
 }
 
@@ -1048,7 +1048,7 @@ body.chat-avatar-square .header-avatar img {
 .lean-group .lean-note {
   margin: 0 0 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.7;
 }
 
@@ -1057,13 +1057,13 @@ body.chat-avatar-square .header-avatar img {
 }
 
 .lean-group .lean-row span {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 
 .lean-hint {
   margin: 0 0 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.7;
 }
 
@@ -1078,7 +1078,7 @@ body.chat-avatar-square .header-avatar img {
 .lean-status {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -1100,7 +1100,7 @@ body.chat-avatar-square .header-avatar img {
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 
 .lean-preset:disabled {
@@ -1121,7 +1121,7 @@ body.chat-avatar-square .header-avatar img {
 .model-pick-title {
   margin-top: 8px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   letter-spacing: 0.04em;
 }
 
@@ -1137,7 +1137,7 @@ body.chat-avatar-square .header-avatar img {
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   text-align: left;
   word-break: break-all;
 }

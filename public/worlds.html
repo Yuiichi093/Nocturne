@@ -41,19 +41,19 @@
       border-radius: 50%;
       background: transparent;
       color: var(--ink);
-      font-size: 18px;
+      font-size: calc(18px * var(--font-scale, 1));
     }
 
     h1 {
       margin: 0;
-      font-size: 28px;
+      font-size: calc(28px * var(--font-scale, 1));
       font-weight: 500;
     }
 
     .section-title {
       margin: 24px 0 10px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
       letter-spacing: .12em;
     }
 
@@ -79,14 +79,14 @@
 
     .world-card h2 {
       margin: 0 0 5px;
-      font-size: 18px;
+      font-size: calc(18px * var(--font-scale, 1));
       font-weight: 600;
     }
 
     .world-card p {
       margin: 0;
       color: var(--muted);
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
       line-height: 1.6;
     }
 
@@ -98,7 +98,7 @@
       background: var(--ink);
       color: var(--bg);
       font: inherit;
-      font-size: 12px;
+      font-size: calc(12px * var(--font-scale, 1));
     }
 
     .world-card button:disabled {
@@ -120,7 +120,7 @@
 
     .field label {
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .field input,
@@ -154,7 +154,7 @@
     #status {
       margin-top: 10px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: calc(11px * var(--font-scale, 1));
     }
 
     .active-label {
@@ -164,7 +164,7 @@
       border: 1px solid var(--line);
       border-radius: 999px;
       color: var(--muted);
-      font-size: 9px;
+      font-size: calc(9px * var(--font-scale, 1));
       font-weight: 400;
       vertical-align: middle;
     }
@@ -202,7 +202,7 @@
 
     .edit-panel h2 {
       margin: 0 0 14px;
-      font-size: 20px;
+      font-size: calc(20px * var(--font-scale, 1));
       font-weight: 600;
     }
 

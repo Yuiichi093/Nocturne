@@ -12,7 +12,7 @@ const COOKIE = 'nocturne_session';
 const PUBLIC_PATHS = ['/login', '/login.html', '/login.html/', '/auth-guard.js', '/manifest.json', '/sw.js', '/offline.html'];
 const PUBLIC_PREFIX = ['/icons/', '/api/auth/', '/api/health'];
 const STATIC_EXT = new Set([
-  '.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico', '.woff', '.woff2', '.ttf',
+  '.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico', '.woff', '.woff2', '.ttf', '.otf',
 ]);
 
 // 密码错了就错，但别让它一秒试一千次。同一来源连错 5 次先晾 3 秒。
