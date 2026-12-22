@@ -24,6 +24,10 @@
         <intent>
             <action android:name="android.intent.action.PICK" />
         </intent>
+        <!-- 系统照片选择器（Android 13+），不声明就查不到 -->
+        <intent>
+            <action android:name="android.provider.action.PICK_IMAGES" />
+        </intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>

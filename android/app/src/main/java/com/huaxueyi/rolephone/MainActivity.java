@@ -355,7 +355,22 @@ public class MainActivity extends Activity {
             types.add("*/*");
         }
 
-        // 有相册权限、又是挑单张图时，直接叫系统相册来，比文件选择器少点几下
+        // 只挑图片时，优先走「相册」那种带分类的界面，而不是「最近/文件」的文件选择器。
+        // Android 13+ 有系统照片选择器（能按相册分类、能多选、不用权限）。
+        if (types.size() == 1 && types.get(0).startsWith("image/")
+                && Build.VERSION.SDK_INT >= 33) {
+            Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES);
+            if (multiple) {
+                // 不设这个上限就只能选一张
+                picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,
+                        MediaStore.getPickImagesMaxLimit());
+            }
+            if (canHandle(picker)) {
+                return picker;
+            }
+        }
+
+        // 老系统（或没有照片选择器）：单张图且给了相册权限时直接叫相册
         if (!multiple && types.size() == 1 && types.get(0).startsWith("image/")
                 && hasPhotoPermission()) {
             Intent gallery = new Intent(Intent.ACTION_PICK);

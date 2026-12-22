@@ -68,7 +68,7 @@
         ' src: url("/fonts/wenkai.ttf") format("truetype");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App WenYuan Rounded";' +
-        ' src: url("/fonts/wenyuan-rounded.otf") format("opentype");' +
+        ' src: url("/fonts/wenyuan-rounded.otf");' +
         ' font-display: swap;' + cjkRange + ' }'
     ];
 
@@ -139,7 +139,25 @@
       } else if (hasLatin) {
         el.textContent = '字体已加载，但这套没有中文字形：' + familyName;
       } else {
-        el.textContent = '字体没加载出来（' + familyName + '）';
+        // 再翻一下 document.fonts，看这个族在不在、状态是什么，方便排查
+        var detail = '';
+        try {
+          var faces = document.fonts ? Array.from(document.fonts) : [];
+          var hit = faces.filter(function (face) {
+            return face && face.family && face.family.indexOf(familyName.replace(/^"|"$/g, '')) >= 0;
+          });
+          if (!hit.length) {
+            detail = '，@font-face 没注册';
+          } else {
+            detail = '，state=' + hit.map(function (face) {
+              return face.status + (face.error ? '（' + face.error.name + '）' : '');
+            }).join(',');
+          }
+        } catch (error) {
+          detail = '，查状态失败';
+        }
+
+        el.textContent = '字体没加载出来（' + familyName + detail + '）';
       }
     });
   }
