@@ -25,7 +25,9 @@ const SINGLE_SOURCES = {
   // 霞鹜文楷 GB 轻便版，14MB
   'wenkai-gb': path.join(__dirname, 'assets', 'fonts', 'lxgw-wenkai-gb-lite.ttf'),
   // 文渊圆体，12MB
-  'wenyuan-rounded': path.join(__dirname, 'assets', 'fonts', 'wenyuan-rounded-sc.otf')
+  'wenyuan-rounded': path.join(__dirname, 'assets', 'fonts', 'wenyuan-rounded-sc.otf'),
+  // Long Cang 龙藏体，5MB，开源手写体（OFL 协议，可免费商用）
+  'long-cang': path.join(__dirname, 'assets', 'fonts', 'long-cang.ttf')
 };
 
 const tmpDir = path.join(__dirname, 'data', 'font-cache');
@@ -130,6 +132,7 @@ module.exports = function registerFont(app) {
   // 仓库自带的两套开源中文字体
   app.get('/fonts/wenkai.ttf', (req, res) => serve(req, res, 'wenkai-gb'));
   app.get('/fonts/wenyuan-rounded.otf', (req, res) => serve(req, res, 'wenyuan-rounded'));
+  app.get('/fonts/long-cang.ttf', (req, res) => serve(req, res, 'long-cang'));
 
   function serve(req, res, key) {
     const file = prepareSource(key);

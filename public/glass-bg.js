@@ -43,7 +43,8 @@
     rounded: '"App WenYuan Rounded", "WenYuan Rounded SC", sans-serif',
     condensed: '"sans-serif-condensed", sans-serif-condensed, sans-serif',
     mono: 'monospace',
-    casual: '"casual", cursive'
+    casual: '"casual", cursive',
+    'hand-cn': '"App Long Cang", "Long Cang", cursive'
   };
 
   // 把系统里的中文字体注册进来。它们大多没登记进 fonts.xml，写名字找不到，
@@ -69,6 +70,9 @@
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App WenYuan Rounded";' +
         ' src: url("/fonts/wenyuan-rounded.otf");' +
+        ' font-display: swap;' + cjkRange + ' }',
+      '@font-face { font-family: "App Long Cang";' +
+        ' src: url("/fonts/long-cang.ttf");' +
         ' font-display: swap;' + cjkRange + ' }'
     ];
 
