@@ -2169,12 +2169,28 @@
       // html 也带着底色，会让 body 的背景整个被盖掉，开背景时一起关
       root.style.setProperty('background', 'transparent');
       root.classList.add('theater-bg-on');
+      // 光靠 CSS 变量和 class 容易被别的规则压回去，这里直接写死内联，
+      // 只要 JS 跑到了，图就一定有。
+      document.body.style.setProperty(
+        'background-image',
+        'linear-gradient(rgba(0,0,0,' + (dim / 100) +
+          '), rgba(0,0,0,' + (dim / 100) + ')), url("' + bg + '")'
+      );
+      document.body.style.setProperty('background-size', 'cover, cover');
+      document.body.style.setProperty('background-position', 'center, center');
+      document.body.style.setProperty('background-repeat', 'no-repeat, no-repeat');
+      document.body.style.setProperty('background-attachment', 'fixed, fixed');
     } else {
       document.body.style.removeProperty('--theater-bg');
       document.body.classList.remove('theater-bg-on');
       document.body.style.removeProperty('--theater-bg-dim');
       root.style.removeProperty('background');
       root.classList.remove('theater-bg-on');
+      document.body.style.removeProperty('background-image');
+      document.body.style.removeProperty('background-size');
+      document.body.style.removeProperty('background-position');
+      document.body.style.removeProperty('background-repeat');
+      document.body.style.removeProperty('background-attachment');
     }
   }
 
