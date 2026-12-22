@@ -714,7 +714,9 @@ module.exports = function (app, db) {
       narration_id: Number(meta.narration_id) || 0,
       version: Number(meta.version) || 0,
       source: String(meta.source || ''),
-      edited_at: String(meta.edited_at || '')
+      edited_at: String(meta.edited_at || ''),
+      // 这一版选项当时配的是哪段旁白（重写后会跟旁白行不一致）
+      narration: String(meta.narration || '')
     };
   }
 
@@ -755,7 +757,8 @@ module.exports = function (app, db) {
         version: meta.version || index + 1,
         created_at: row.created_at,
         source: meta.source,
-        edited_at: meta.edited_at
+        edited_at: meta.edited_at,
+        narration: meta.narration || ''
       };
     });
   }
@@ -773,7 +776,7 @@ module.exports = function (app, db) {
   }
 
   // 追加一版选项，返回这一版的对象（id / options / version / created_at / source）
-  function insertOptionVersion(sessionId, narrationId, options, source) {
+  function insertOptionVersion(sessionId, narrationId, options, source, narration) {
     const version = nextOptionVersion(sessionId, narrationId);
 
     const result = db.prepare(`
@@ -786,7 +789,8 @@ module.exports = function (app, db) {
         options,
         narration_id: Number(narrationId),
         version,
-        source
+        source,
+        narration: String(narration || '')
       })
     );
 
@@ -800,7 +804,8 @@ module.exports = function (app, db) {
       version: meta.version || version,
       created_at: row.created_at,
       source: meta.source || source,
-      edited_at: ''
+      edited_at: '',
+      narration: meta.narration || ''
     };
   }
 
@@ -1449,6 +1454,21 @@ module.exports = function (app, db) {
     const action = cleanText(body.action);
     const direction = cleanText(body.direction);
 
+    // 重写某一段：用它之前的历史重新生成，结果盖回那一段，不再接着往下写
+    const rewriteOf = Number(body.rewrite_of) || 0;
+    let rewriteTarget = null;
+
+    if (rewriteOf > 0) {
+      rewriteTarget = db.prepare(`
+        SELECT * FROM theater_messages
+        WHERE session_id = ? AND role = 'narration' AND id = ?
+      `).get(session.id, rewriteOf) || null;
+
+      if (!rewriteTarget) {
+        return res.status(404).json({ error: '找不到要重写的那段旁白' });
+      }
+    }
+
     // 先确认模型可用，再写用户的行动，
     // 否则没配模型时会把这句话白白留在剧情里
     const modelRow = db.prepare(`
@@ -1525,12 +1545,21 @@ module.exports = function (app, db) {
 
     const costSettings = readTheaterCostSettings();
 
-    const history = db.prepare(`
-      SELECT role, content, image_url, meta_json FROM theater_messages
-      WHERE session_id = ?
-      ORDER BY id DESC
-      LIMIT ?
-    `).all(session.id, costSettings.contextLimit).reverse();
+    // 重写时只把「这一段之前」的剧情当上下文，不然模型会以为已经写到这段了
+    const history = (rewriteTarget
+      ? db.prepare(`
+          SELECT role, content, image_url, meta_json FROM theater_messages
+          WHERE session_id = ? AND id < ?
+          ORDER BY id DESC
+          LIMIT ?
+        `).all(session.id, Number(rewriteTarget.id), costSettings.contextLimit)
+      : db.prepare(`
+          SELECT role, content, image_url, meta_json FROM theater_messages
+          WHERE session_id = ?
+          ORDER BY id DESC
+          LIMIT ?
+        `).all(session.id, costSettings.contextLimit)
+    ).reverse();
 
     const worldbook = getWorldbookContext(
       Number(script.world_id || getActiveWorldId()),
@@ -1723,26 +1752,80 @@ module.exports = function (app, db) {
       `);
 
       let narrationResult = null;
-      let optionsResult = null;
+      let narrationId = 0;
+      let optionsRow = null;
 
       db.exec('BEGIN');
 
       try {
-        narrationResult = writeTurn.run(
-          session.id,
-          parsed.narration,
-          JSON.stringify(meta)
-        );
+        if (rewriteTarget) {
+          // 重写：旁白原地换掉，旧内容记进 meta 里（留个底）
+          const oldMeta = safeJsonParse(rewriteTarget.meta_json, {});
+          const previous = Array.isArray(oldMeta.rewritten_previous)
+            ? oldMeta.rewritten_previous.slice(-4)
+            : [];
 
-        optionsResult = writeOptions.run(
+          previous.push({
+            content: rewriteTarget.content,
+            at: rewriteTarget.updated_at || rewriteTarget.created_at || ''
+          });
+
+          meta.rewritten_previous = previous;
+          meta.rewritten_at = new Date().toISOString();
+
+          db.prepare(`
+            UPDATE theater_messages
+            SET content = ?, meta_json = ?
+            WHERE id = ?
+          `).run(
+            parsed.narration,
+            JSON.stringify(meta),
+            Number(rewriteTarget.id)
+          );
+
+          narrationId = Number(rewriteTarget.id);
+        } else {
+          narrationResult = writeTurn.run(
+            session.id,
+            parsed.narration,
+            JSON.stringify(meta)
+          );
+
+          narrationId = Number(narrationResult.lastInsertRowid);
+        }
+
+        // 重写时选项走「追加一版」，旧的版本还留着能翻回去
+        // 每一版都记下当时配的旁白，翻版本时旁白跟着变
+        if (rewriteTarget) {
+          const oldVersions = optionRowsOfNarration(session.id, narrationId);
+
+          oldVersions.forEach((row) => {
+            const rowMeta = safeJsonParse(row.meta_json, {});
+
+            if (rowMeta.narration) return;
+
+            rowMeta.narration = rewriteTarget.content;
+            db.prepare(`
+              UPDATE theater_messages SET meta_json = ? WHERE id = ?
+            `).run(JSON.stringify(rowMeta), Number(row.id));
+          });
+        }
+
+        const optionsRowResult = writeOptions.run(
           session.id,
           JSON.stringify({
             options: finalOptions,
-            narration_id: Number(narrationResult.lastInsertRowid),
-            version: 1,
-            source: 'next'
+            narration_id: narrationId,
+            version: rewriteTarget
+              ? nextOptionVersion(session.id, narrationId)
+              : 1,
+            source: rewriteTarget ? 'rewrite' : 'next',
+            narration: rewriteTarget ? parsed.narration : ''
           })
         );
+
+        optionsRow = db.prepare('SELECT * FROM theater_messages WHERE id = ?')
+          .get(Number(optionsRowResult.lastInsertRowid));
 
         touchSession.run(session.id);
         db.exec('COMMIT');
@@ -1754,9 +1837,8 @@ module.exports = function (app, db) {
       res.json({
         ok: true,
         narration: db.prepare('SELECT * FROM theater_messages WHERE id = ?')
-          .get(Number(narrationResult.lastInsertRowid)),
-        options: db.prepare('SELECT * FROM theater_messages WHERE id = ?')
-          .get(Number(optionsResult.lastInsertRowid))
+          .get(narrationId),
+        options: optionsRow
       });
     } catch (error) {
       // requestChat 已经把人话写进 message 了，这里原样带出去

@@ -972,6 +972,18 @@
       refs.rewrite._label.textContent = '重写这段';
     }
 
+    // 翻版本时旁白也换成这一版配的那段（重写过才有，旧数据没有就保持原样）
+    const narrationRow = step.narrationId
+      ? document.querySelector('[data-narration-row="' + step.narrationId + '"]')
+      : null;
+
+    if (narrationRow && active && active.narration) {
+      const split = splitTrailingOptions(active.narration);
+
+      narrationRow.textContent = split.head;
+      narrationRow.dataset.inlineOptions = split.choices.length ? '1' : '';
+    }
+
     // 最新一步继续复用老变量（换一批 / 撤回）
     if (step.isLatest) {
       latestStepKey = String(key);
@@ -1676,7 +1688,7 @@
   async function rewriteSegment() {
     if (sending) return;
 
-    const confirmed = confirm('重写这一段？原来这段旁白和选项会留着，新内容接在后面。');
+    const confirmed = confirm('重写这一段？这一段会重新生成，旧的选项版本还留着。');
     if (!confirmed) return;
 
     sending = true;
@@ -1695,39 +1707,12 @@
       }
     }
 
-    showTyping();
+    // 重写这一步：用这一段之前的历史重新生成，结果盖回这一段（不接着往下写）
+    // sendAction 自己会收尾（隐藏打字块、重置 sending、出错提示）
+    await sendAction('', { force: true, rewriteOf: latestNarrationId });
 
-    try {
-      const response = await fetch(
-        '/api/theater/sessions/' + sessionId + '/rewrite-last',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({})
-        }
-      );
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(data.error || '重写失败');
-      }
-
-      if (data.needs_next) {
-        // 复用自然续写这条路径；不写 user 消息
-        await sendAction('', { force: true });
-      } else {
-        await loadMessages();
-      }
-    } catch (error) {
-      alert('重写失败：' + error.message);
-    } finally {
-      hideTyping();
-      sending = false;
-
-      if (latestStepKey && cardElements[latestStepKey]) {
-        syncStepCard(latestStepKey);
-      }
+    if (latestStepKey && cardElements[latestStepKey]) {
+      syncStepCard(latestStepKey);
     }
   }
 
@@ -1964,7 +1949,8 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: action || '',
-            direction: getDirection()
+            direction: getDirection(),
+            rewrite_of: (options && options.rewriteOf) || 0
           })
         }
       );
