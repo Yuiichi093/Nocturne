@@ -22,7 +22,9 @@ module.exports = function (app, db) {
     theater_context_limit: 'ui_theater_context_limit',
     theater_fab: 'ui_theater_fab',
     theater_bg: 'ui_theater_bg',
-    theater_bg_dim: 'ui_theater_bg_dim'
+    theater_bg_dim: 'ui_theater_bg_dim',
+    app_bg: 'ui_app_bg',
+    app_bg_dim: 'ui_app_bg_dim'
   };
 
   function readSettings() {
@@ -32,7 +34,8 @@ module.exports = function (app, db) {
         'ui_avatar_shape', 'ui_home_note', 'ui_home_note_align',
         'ui_lean_mode', 'ui_context_limit',
         'ui_theater_lean', 'ui_theater_context_limit', 'ui_theater_fab',
-        'ui_theater_bg', 'ui_theater_bg_dim'
+        'ui_theater_bg', 'ui_theater_bg_dim',
+        'ui_app_bg', 'ui_app_bg_dim'
       )
     `).all();
 
@@ -49,6 +52,7 @@ module.exports = function (app, db) {
     const theaterLimit = Number(saved[KEYS.theater_context_limit]);
     const theaterFab = saved[KEYS.theater_fab];
     const theaterBgDim = Number(saved[KEYS.theater_bg_dim]);
+    const appBgDim = Number(saved[KEYS.app_bg_dim]);
 
     return {
       // 库里的值也可能是老版本/手改出来的脏值，读的时候按默认值兜一下
@@ -70,6 +74,11 @@ module.exports = function (app, db) {
       // 背景上面压一层多深的雾，0 到 80，太淡了字看不清
       theater_bg_dim: Number.isFinite(theaterBgDim)
         ? Math.min(80, Math.max(0, theaterBgDim))
+        : 30,
+      // 全站背景图：所有页面都能透出一张图，留空就用原来的纯色
+      app_bg: saved[KEYS.app_bg] || '',
+      app_bg_dim: Number.isFinite(appBgDim)
+        ? Math.min(80, Math.max(0, appBgDim))
         : 30
     };
   }
@@ -194,6 +203,26 @@ module.exports = function (app, db) {
       }
 
       updates.push([KEYS.theater_bg_dim, String(Math.round(dim))]);
+    }
+
+    if (body.app_bg !== undefined) {
+      const bg = String(body.app_bg == null ? '' : body.app_bg).trim();
+
+      if (bg && !/^\/uploads\/[\w.-]+$/.test(bg)) {
+        return res.status(400).json({ error: '背景图得是上传后的地址' });
+      }
+
+      updates.push([KEYS.app_bg, bg.slice(0, 300)]);
+    }
+
+    if (body.app_bg_dim !== undefined) {
+      const dim = Number(body.app_bg_dim);
+
+      if (!Number.isFinite(dim) || dim < 0 || dim > 80) {
+        return res.status(400).json({ error: '背景压暗程度只能 0 到 80' });
+      }
+
+      updates.push([KEYS.app_bg_dim, String(Math.round(dim))]);
     }
 
     if (body.home_note !== undefined) {

@@ -2181,16 +2181,21 @@
       document.body.style.setProperty('background-repeat', 'no-repeat, no-repeat');
       document.body.style.setProperty('background-attachment', 'fixed, fixed');
     } else {
+      // 没设剧场背景：把剧场自己那层让出来，body 的背景交给全站背景脚本决定
       document.body.style.removeProperty('--theater-bg');
       document.body.classList.remove('theater-bg-on');
       document.body.style.removeProperty('--theater-bg-dim');
-      root.style.removeProperty('background');
       root.classList.remove('theater-bg-on');
       document.body.style.removeProperty('background-image');
       document.body.style.removeProperty('background-size');
       document.body.style.removeProperty('background-position');
       document.body.style.removeProperty('background-repeat');
       document.body.style.removeProperty('background-attachment');
+      if (window.__nocturneAppBg && window.__nocturneAppBg.apply) {
+        window.__nocturneAppBg.apply(window.__nocturneAppBg.bg || '', window.__nocturneAppBg.dim || 30);
+      } else {
+        root.style.removeProperty('background');
+      }
     }
   }
 
