@@ -1,0 +1,255 @@
+/* ============================================================
+   简约透明玻璃：全站共用
+   页面自己的色板（--bg / --card / --ink / --line）都还在，
+   这里只在它们上面叠一层磨砂 + 细描边 + 柔和投影，
+   所以浅色和深色两套都能跟着走。每个页面 <head> 最后引入。
+   ============================================================ */
+
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.58);
+  --glass-bg-strong: rgba(255, 255, 255, 0.74);
+  --glass-bg-soft: rgba(255, 255, 255, 0.44);
+  --glass-border: rgba(255, 255, 255, 0.62);
+  --glass-line: rgba(60, 60, 67, 0.1);
+  --glass-shadow: 0 1px 1px rgba(255, 255, 255, 0.55) inset,
+    0 10px 28px rgba(0, 0, 0, 0.09);
+  --glass-blur: blur(24px) saturate(165%);
+}
+
+html[data-theme="dark"] {
+  --glass-bg: rgba(28, 28, 30, 0.58);
+  --glass-bg-strong: rgba(28, 28, 30, 0.74);
+  --glass-bg-soft: rgba(28, 28, 30, 0.44);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 1px 1px rgba(255, 255, 255, 0.07) inset,
+    0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+/* 底色上叠一层很淡的彩色光斑，玻璃才有东西可透 */
+html,
+body {
+  background-color: var(--bg);
+}
+
+body {
+  background-image:
+    radial-gradient(1100px 640px at 8% -10%, rgba(122, 162, 255, 0.15), transparent 62%),
+    radial-gradient(900px 560px at 94% 2%, rgba(255, 176, 208, 0.14), transparent 62%),
+    radial-gradient(860px 620px at 46% 108%, rgba(150, 226, 205, 0.13), transparent 62%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+html[data-theme="dark"] body {
+  background-image:
+    radial-gradient(1100px 640px at 8% -10%, rgba(84, 112, 214, 0.22), transparent 62%),
+    radial-gradient(900px 560px at 94% 2%, rgba(152, 92, 142, 0.18), transparent 62%),
+    radial-gradient(860px 620px at 46% 108%, rgba(62, 162, 152, 0.14), transparent 62%);
+}
+
+/* ---------- 卡片 / 面板 ---------- */
+
+.card,
+.sheet,
+.modal,
+.dialog,
+.popover,
+.popup,
+.list-card,
+.script-card,
+.session-card,
+.model-item,
+.world-card,
+.identity-card,
+.persona-card,
+.profile-card,
+.feed-card,
+.moment-card,
+.usage-card,
+.regen-card,
+.suggest-card,
+.picker-sheet,
+.picker-item,
+.category-block,
+.note-card,
+.home-note-card,
+.form-card,
+.settings-card,
+.recover-block,
+.reset-panel,
+.placeholder-card,
+.diag-row,
+.memory-row,
+.search-row,
+.option-custom,
+.chapter-row,
+.history-step,
+.alert {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+
+/* ---------- 顶部栏 / 底部导航 / 工具条：窄玻璃条 ---------- */
+
+.topbar,
+.app-header,
+.header,
+.toolbar,
+.composer,
+.composer-main,
+.continue-bar,
+.chat-toolbar,
+.chat-header,
+.play-header,
+.bottom-nav,
+.tabbar,
+.action-bar,
+.confirm-bar,
+.selection-bar,
+.tabs,
+.home-widgets,
+.chat-side {
+  border-color: var(--glass-line);
+  background: var(--glass-bg);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+}
+
+/* ---------- 悬浮按钮 / 胶囊 / 标签 ---------- */
+
+.fab,
+.fab-btn,
+.dice-fab,
+.fab-draw,
+.to-latest,
+.pill,
+.chip,
+.menu-btn,
+.icon-btn,
+.back-btn,
+.ghost-btn,
+.add-btn,
+.more-btn {
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+}
+
+/* ---------- 输入框 ---------- */
+
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="password"],
+input:not([type]),
+textarea,
+select {
+  background: var(--glass-bg-soft);
+  border-color: var(--glass-line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ---------- 弹层遮罩：压暗 + 轻模糊 ---------- */
+
+.sheet-backdrop,
+.backdrop,
+.overlay,
+.modal-backdrop,
+.edit-backdrop,
+.crop-backdrop,
+.picker-backdrop,
+.crop-helper-backdrop,
+.home-bg-sheet-backdrop,
+.moment-sheet-backdrop,
+.variant-sheet-backdrop,
+.home-overlay {
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+html[data-theme="dark"] .sheet-backdrop,
+html[data-theme="dark"] .backdrop,
+html[data-theme="dark"] .overlay,
+html[data-theme="dark"] .modal-backdrop,
+html[data-theme="dark"] .edit-backdrop,
+html[data-theme="dark"] .crop-backdrop,
+html[data-theme="dark"] .picker-backdrop,
+html[data-theme="dark"] .crop-helper-backdrop,
+html[data-theme="dark"] .home-bg-sheet-backdrop,
+html[data-theme="dark"] .moment-sheet-backdrop,
+html[data-theme="dark"] .variant-sheet-backdrop,
+html[data-theme="dark"] .home-overlay {
+  background: rgba(0, 0, 0, 0.46);
+}
+
+/* ---------- 面板本身：从底部升起的大玻璃 ---------- */
+
+.sheet,
+.picker-sheet,
+.chat-sheet,
+.menu-sheet,
+.home-bg-sheet,
+.moment-sheet,
+.variant-sheet {
+  border-bottom: 0;
+  border-top: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(30px) saturate(185%);
+  -webkit-backdrop-filter: blur(30px) saturate(185%);
+  box-shadow: 0 -1px 1px rgba(255, 255, 255, 0.4) inset,
+    0 -14px 44px rgba(0, 0, 0, 0.18);
+}
+
+/* 原来没圆角的那些块，加了描边后得配个圆角，不然变直角。
+   只列真没给圆角的，有圆角的（card / script-card / moment-card...）别碰。 */
+.dialog,
+.popover,
+.popup,
+.list-card,
+.model-item,
+.persona-card,
+.usage-card,
+.suggest-card,
+.note-card,
+.recover-block,
+.alert {
+  border-radius: var(--glass-radius, 16px);
+}
+
+.pill,
+.chip {
+  border-radius: 999px;
+}
+
+/* 聊天页：角色气泡加玻璃质感，用户气泡保留原本的颜色 */
+.message-row.character .bubble {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+
+.message-row.user .bubble {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
+}
+
+/* 卡片内的小按钮不用再加玻璃，避免一层套一层 */
+.card button,
+.sheet button,
+.model-item button,
+.panel button,
+.script-card button,
+.sheet-btn,
+.option-item,
+.ghost,
+.ghost.small {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

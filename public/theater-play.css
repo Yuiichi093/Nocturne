@@ -1307,24 +1307,25 @@ body .story { padding-bottom: calc(156px + var(--safe)); }
    正文用半透明卡片托住，字才看得清
    ============================================================ */
 
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  background-image: var(--theater-bg, none);
-  background-size: cover;
-  background-position: center;
-  pointer-events: none;
+/* 直接铺在 body 上，不用负 z-index 的伪元素：
+   body 自己有 --bg 底色，html 的背景又会被拉去铺画布，
+   负层级的伪元素永远排在它们后面，等于白设。 */
+/* html 也铺了 var(--bg)，它的背景会被拉到整个画布（视口）上，
+   所以开背景时要把 html 让出来（JS 同步加 class），图才看得见。 */
+html.theater-bg-on {
+  background: transparent;
 }
 
-body.theater-bg-on::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: rgba(0, 0, 0, var(--theater-bg-dim, 0.3));
-  pointer-events: none;
+body.theater-bg-on {
+  background-image: linear-gradient(
+      rgba(0, 0, 0, var(--theater-bg-dim, 0.3)),
+      rgba(0, 0, 0, var(--theater-bg-dim, 0.3))
+    ),
+    var(--theater-bg, none);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+  background-attachment: fixed, fixed;
 }
 
 body.theater-bg-on .narration-block {
@@ -1484,4 +1485,151 @@ html[data-theme="dark"] body.theater-bg-on .bottom-nav {
 @keyframes flash-hit {
   0% { background: rgba(255, 214, 102, 0.5); }
   100% { background: transparent; }
+}
+
+
+/* ============================================================
+   简约透明玻璃主题：统一给剧情页的卡片、气泡、底栏加
+   一层磨砂 + 细描边 + 柔和投影，有没有背景图都成立。
+   ============================================================ */
+
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --glass-line: rgba(60, 60, 67, 0.1);
+  --glass-shadow: 0 1px 1px rgba(255, 255, 255, 0.6) inset,
+    0 8px 24px rgba(0, 0, 0, 0.08);
+  --glass-blur: blur(24px) saturate(160%);
+}
+
+html[data-theme="dark"] {
+  --glass-bg: rgba(28, 28, 30, 0.62);
+  --glass-bg-strong: rgba(28, 28, 30, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 1px 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* 没有背景图时，给整页一层很淡的渐变，玻璃才透得出东西 */
+body {
+  background-image:
+    radial-gradient(1200px 700px at 12% -8%, rgba(120, 160, 255, 0.16), transparent 60%),
+    radial-gradient(1000px 600px at 88% 4%, rgba(255, 180, 210, 0.16), transparent 60%),
+    radial-gradient(900px 700px at 50% 110%, rgba(160, 230, 210, 0.14), transparent 60%);
+  background-attachment: fixed;
+}
+
+html[data-theme="dark"] body {
+  background-image:
+    radial-gradient(1200px 700px at 12% -8%, rgba(80, 110, 210, 0.22), transparent 60%),
+    radial-gradient(1000px 600px at 88% 4%, rgba(150, 90, 140, 0.18), transparent 60%),
+    radial-gradient(900px 700px at 50% 110%, rgba(60, 160, 150, 0.14), transparent 60%);
+}
+
+/* 顶部栏：一条窄玻璃带 */
+.play-header {
+  border-bottom: 0;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: 0 1px 0 var(--glass-line);
+}
+
+/* 旁白：半透明卡片 */
+.narration-block {
+  padding: 14px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+
+/* 角色气泡 / 用户气泡 */
+.character-bubble {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+
+.user-bubble {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
+}
+
+/* 选项卡片 */
+.options-card {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+
+/* 输入条 */
+.continue-bar button,
+.continue-bar .compose-icon {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+
+/* 底部导航 */
+.bottom-nav {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: 0 1px 1px rgba(255, 255, 255, 0.5) inset,
+    0 14px 34px rgba(0, 0, 0, 0.14);
+}
+
+/* 浮动按钮 */
+.dice-fab,
+.fab-draw,
+.to-latest {
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+/* 面板：一块从底部升起的大玻璃 */
+.sheet {
+  border: 1px solid var(--glass-border);
+  border-bottom: 0;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 -1px 1px rgba(255, 255, 255, 0.4) inset,
+    0 -12px 40px rgba(0, 0, 0, 0.16);
+}
+
+/* 玻璃面板里的输入框也跟着淡一点 */
+.sheet input,
+.sheet textarea,
+.sheet select {
+  background: rgba(255, 255, 255, 0.5);
+  border-color: var(--glass-line);
+}
+
+html[data-theme="dark"] .sheet input,
+html[data-theme="dark"] .sheet textarea,
+html[data-theme="dark"] .sheet select {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 更多面板的两列卡片 */
+.more-item {
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.4);
+}
+
+html[data-theme="dark"] .more-item {
+  background: rgba(255, 255, 255, 0.07);
 }

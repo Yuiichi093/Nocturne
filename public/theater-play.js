@@ -2160,14 +2160,21 @@
       if (!Number.isFinite(dim)) dim = 30;
     } catch (error) {}
 
+    const root = document.documentElement;
+
     if (bg) {
       document.body.style.setProperty('--theater-bg', 'url("' + bg + '")');
       document.body.classList.add('theater-bg-on');
       document.body.style.setProperty('--theater-bg-dim', String(dim / 100));
+      // html 也带着底色，会让 body 的背景整个被盖掉，开背景时一起关
+      root.style.setProperty('background', 'transparent');
+      root.classList.add('theater-bg-on');
     } else {
       document.body.style.removeProperty('--theater-bg');
       document.body.classList.remove('theater-bg-on');
       document.body.style.removeProperty('--theater-bg-dim');
+      root.style.removeProperty('background');
+      root.classList.remove('theater-bg-on');
     }
   }
 
