@@ -51,9 +51,7 @@
   (function registerCjkFonts() {
     if (document.getElementById('app-font-cjk')) return;
 
-    var cjkRange =
-      ' unicode-range: U+2E80-2EFF, U+3000-303F, U+3400-4DBF,' +
-      ' U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;';
+    var cjkRange = '';
 
     var faces = [
       '@font-face { font-family: "App Serif CJK";' +
@@ -99,6 +97,37 @@
     }
 
     root.setAttribute('data-app-font', name || 'system');
+    checkFont(name || 'system');
+  }
+
+  // 在首页那行小字里报一下字体加载情况，页面上能直接看到
+  function checkFont(name) {
+    var el = document.getElementById('appFontStatus');
+
+    if (!el) return;
+    if (name === 'system') {
+      el.textContent = '';
+      return;
+    }
+
+    var family = FONT_STACKS[name] || '';
+    var m = family.match(/^"([^"]+)"/);
+    el.textContent = '字体加载中…';
+
+    if (!m || !document.fonts || !document.fonts.load) {
+      el.textContent = '';
+      return;
+    }
+
+    document.fonts.load('16px "' + m[1] + '"', '中文测试')
+      .then(function (loaded) {
+        el.textContent = (loaded && loaded.length)
+          ? '字体已加载：' + m[1]
+          : '字体没加载出来（' + m[1] + '）';
+      })
+      .catch(function (error) {
+        el.textContent = '字体加载失败：' + (error && error.message ? error.message : '未知');
+      });
   }
 
   // 字号和粗细：字号缩放走 --font-scale（全站字号都乘这个数），

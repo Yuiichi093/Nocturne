@@ -460,6 +460,13 @@
       accent-color: var(--ink);
     }
 
+    .app-font-status {
+      margin: 2px 0 8px;
+      font-size: calc(12px * var(--font-scale, 1));
+      color: var(--muted);
+      min-height: 16px;
+    }
+
 </style>
   <link rel="stylesheet" href="/messages.css">
   <link rel="stylesheet" href="/moments.css">
@@ -707,6 +714,7 @@
             <span>粗细</span>
             <input id="appFontWeight" type="range" min="0" max="60" step="10" value="0">
           </div>
+          <div class="app-font-status" id="appFontStatus"></div>
           <button class="ghost-btn" id="themeToggle" type="button">
             切换夜间模式
           </button>
