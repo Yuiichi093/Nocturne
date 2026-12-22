@@ -285,6 +285,38 @@
       font-weight: 600;
     }
 
+    /* 「我的」页的卡片可以折叠：点标题收起/展开，收起后只留一行标题 */
+    .settings-card h2.is-foldable {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .settings-card h2.is-foldable::after {
+      content: '›';
+      color: var(--muted);
+      font-weight: 400;
+      transform: rotate(90deg);
+      transition: transform 0.18s ease;
+    }
+
+    .settings-card.is-collapsed h2.is-foldable::after {
+      transform: rotate(0deg);
+    }
+
+    .settings-card.is-collapsed h2.is-foldable {
+      margin-bottom: 0;
+    }
+
+    .settings-card.is-collapsed > :not(h2) {
+      display: none;
+    }
+
     .account-row {
       display: flex;
       align-items: center;
@@ -959,6 +991,56 @@
         });
       });
     }
+  </script>
+  <script>
+    // 「我的」页的卡片折叠：点标题收起/展开，状态记在本机
+    (function () {
+      var KEY = 'saudade-folded-cards';
+
+      var store = {};
+      try {
+        store = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+      } catch (e) {
+        store = {};
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(KEY, JSON.stringify(store));
+        } catch (e) {
+          // 存不下也不影响折叠
+        }
+      }
+
+      var cards = document.querySelectorAll('.page[data-page="me"] .settings-card');
+
+      cards.forEach(function (card) {
+        var title = card.querySelector('h2');
+        if (!title) return;
+
+        var name = title.textContent.trim();
+        if (!name) return;
+
+        title.classList.add('is-foldable');
+        title.setAttribute('role', 'button');
+        title.tabIndex = 0;
+
+        if (store[name]) card.classList.add('is-collapsed');
+
+        title.addEventListener('click', function () {
+          var collapsed = card.classList.toggle('is-collapsed');
+          store[name] = collapsed;
+          save();
+        });
+
+        title.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            title.click();
+          }
+        });
+      });
+    })();
   </script>
   <script>
     // 账号卡片：显示当前账号、改密码、退出

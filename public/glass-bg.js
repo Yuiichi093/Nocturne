@@ -69,22 +69,22 @@
     var faces = [
       '@font-face { font-family: "App Serif CJK";' +
         ' src: local("OPPO Serif SC"), local("OPPO_Serif_SC"),' +
-        ' url("/fonts/serif-cjk.ttf" + bust) format("truetype");' +
+        ' url("/fonts/serif-cjk.ttf' + bust + '") format("truetype");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App Noto Serif CJK";' +
-        ' src: url("/fonts/cjk-serif.ttf" + bust) format("truetype");' +
+        ' src: url("/fonts/cjk-serif.ttf' + bust + '") format("truetype");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App Noto Sans CJK";' +
-        ' src: url("/fonts/cjk-sans.ttf" + bust) format("truetype");' +
+        ' src: url("/fonts/cjk-sans.ttf' + bust + '") format("truetype");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App WenKai GB";' +
-        ' src: url("/fonts/wenkai.ttf" + bust) format("truetype");' +
+        ' src: url("/fonts/wenkai.ttf' + bust + '") format("truetype");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App WenYuan Rounded";' +
-        ' src: url("/fonts/wenyuan-rounded.otf" + bust);' +
+        ' src: url("/fonts/wenyuan-rounded.otf' + bust + '");' +
         ' font-display: swap;' + cjkRange + ' }',
       '@font-face { font-family: "App Long Cang";' +
-        ' src: url("/fonts/long-cang.ttf" + bust);' +
+        ' src: url("/fonts/long-cang.ttf' + bust + '");' +
         ' font-display: swap;' + cjkRange + ' }'
     ];
 
