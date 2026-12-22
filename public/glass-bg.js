@@ -32,26 +32,34 @@
     }
   }
 
-  // 全站字体：每个名字对应一段字体栈，空就是系统默认
-  // 全站字体：用系统里真有的字体族，不然都回退成同一个黑体，看起来一模一样
+  // 全站字体：中文和英文要分开说，不然中文全是默认黑体。
+  // OPPO Serif SC 装在系统里但没登记进 fonts.xml，只能 local() 点名要它。
   var FONT_STACKS = {
     system: '',
-    serif: 'serif',
+    serif: '"App Serif CJK", "OPPO Serif SC", "OPPO_Serif_SC", "Noto Serif CJK SC", serif',
     condensed: '"sans-serif-condensed", sans-serif-condensed, sans-serif',
     mono: 'monospace',
     casual: '"casual", cursive'
   };
 
-  // 每种字体的额外手感：衬线体字重轻一点，等宽加一点字距
-  var FONT_TWEAKS = {
-    system: {},
-    serif: { 'font-weight': '400', 'letter-spacing': '0.01em' },
-    condensed: { 'letter-spacing': '0.02em' },
-    mono: { 'letter-spacing': '0.01em' },
-    casual: { 'letter-spacing': '0.01em' }
-  };
+  // 把系统里的中文衬线字体注册进来。它没登记进 fonts.xml，写名字找不到，
+  // 所以服务端直接从 /system/fonts 读出来发给我们（见 font-api.js）。
+  (function registerSerifCjk() {
+    if (document.getElementById('app-font-serif-cjk')) return;
 
-function applyFont(name) {
+    var style = document.createElement('style');
+    style.id = 'app-font-serif-cjk';
+    style.textContent =
+      '@font-face { font-family: "App Serif CJK";' +
+      ' src: local("OPPO Serif SC"), local("OPPO_Serif_SC"),' +
+      ' url("/fonts/serif-cjk.ttf") format("truetype");' +
+      ' font-display: swap;' +
+      ' unicode-range: U+2E80-2EFF, U+3000-303F, U+3400-4DBF,' +
+      ' U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF; }';
+    (document.head || document.documentElement).appendChild(style);
+  })();
+
+  function applyFont(name) {
     var root = document.documentElement;
     var stack = FONT_STACKS[name];
 
