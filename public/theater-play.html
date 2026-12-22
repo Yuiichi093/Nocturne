@@ -40,6 +40,9 @@
 
   <main class="story" id="story"></main>
 
+  <!-- 往上跑远了的时候，点它回到最新那一段对话 -->
+  <button class="to-latest" id="toLatestBtn" type="button" hidden>↓ 最新</button>
+
   <!-- 右下角这颗按钮放什么由「⋯ → 便利按钮」决定，默认还是骰子 -->
   <button class="dice-fab" id="diceFab" type="button">🎲</button>
   <button class="fab-draw" id="fabDraw" type="button" hidden>生图</button>
@@ -157,10 +160,30 @@
   <section class="sheet" id="moreSheet">
     <div class="sheet-handle"></div>
     <h2>更多</h2>
-    <button class="sheet-btn" id="openAction" type="button">自定义行动</button>
-    <button class="sheet-btn" id="directionBtn" type="button">剧情走向</button>
-    <button class="sheet-btn" id="drawFromMoreBtn" type="button">给这一幕画一张</button>
-    <button class="sheet-btn" id="modelBtn" type="button">换对话模型</button>
+
+    <div class="more-grid">
+      <button class="more-item" id="modelBtn" type="button">换对话模型</button>
+      <button class="more-item" id="costBtn" type="button">省 token</button>
+      <button class="more-item" id="branchSessionBtn" type="button">从当前进度创建分支</button>
+      <button class="more-item" id="memoryBtn" type="button">剧场记忆</button>
+      <button class="more-item" id="searchBtn" type="button">检索记录</button>
+      <button class="more-item" id="backTheater" type="button">回剧场列表</button>
+    </div>
+
+    <div class="bg-pick">
+      <span class="bg-pick-label">剧场背景</span>
+      <div class="bg-pick-row">
+        <label class="ghost small file-btn">选图片
+          <input type="file" id="bgFile" accept="image/*" hidden>
+        </label>
+        <button class="ghost small" id="bgClear" type="button">改回纯色</button>
+      </div>
+      <label class="bg-dim-row">
+        <span>压暗</span>
+        <input type="range" id="bgDim" min="0" max="80" step="5" value="30">
+      </label>
+      <p class="bg-status" id="bgStatus"></p>
+    </div>
 
     <div class="fab-pick">
       <span class="fab-pick-label">右下角按钮</span>
@@ -171,10 +194,7 @@
       </div>
     </div>
 
-    <button class="sheet-btn" id="costBtn" type="button">省 token</button>
-    <button class="sheet-btn" id="branchSessionBtn" type="button">从当前进度创建分支</button>
     <button class="sheet-btn danger" id="deleteSessionBtn" type="button">删除当前剧情</button>
-    <button class="sheet-btn ghost" id="backTheater" type="button">返回剧场列表</button>
     <button class="sheet-btn ghost" data-close type="button">关闭</button>
   </section>
 
@@ -215,6 +235,27 @@
     <div class="sheet-handle"></div>
     <h2>换对话模型</h2>
     <div id="modelSheetBody" class="sheet-content">读取中…</div>
+    <button class="sheet-btn ghost" data-close type="button">关闭</button>
+  </section>
+
+  <section class="sheet" id="memorySheet">
+    <div class="sheet-handle"></div>
+    <h2>剧场记忆</h2>
+    <p class="sheet-tip">写在这里的事，每一段都会重新告诉模型；不会因为剧情太长被裁掉。</p>
+    <div id="memoryList" class="memory-list"></div>
+    <div class="memory-add">
+      <textarea id="memoryInput" rows="2" placeholder="比如：她的左手腕上有一道旧疤"></textarea>
+      <button class="sheet-btn" id="memoryAdd" type="button">记住</button>
+    </div>
+    <button class="sheet-btn ghost" data-close type="button">关闭</button>
+  </section>
+
+  <section class="sheet" id="searchSheet">
+    <div class="sheet-handle"></div>
+    <h2>检索记录</h2>
+    <p class="sheet-tip">在已经写过的剧情里找一句话、一个名字。</p>
+    <input id="searchInput" type="search" placeholder="搜点什么…" autocomplete="off">
+    <div id="searchList" class="search-list"></div>
     <button class="sheet-btn ghost" data-close type="button">关闭</button>
   </section>
 

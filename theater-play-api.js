@@ -1355,6 +1355,91 @@ module.exports = function (app, db) {
     res.json({ ok: true, steps: visible });
   });
 
+  // 翻旧账：在整个会话的剧情里搜关键词，回到那一段看看
+  app.get('/api/theater/sessions/:id/search', (req, res) => {
+    const session = db.prepare('SELECT id FROM theater_sessions WHERE id = ?')
+      .get(req.params.id);
+
+    if (!session) {
+      return res.status(404).json({ error: '剧场会话不存在' });
+    }
+
+    const keyword = cleanText(req.query.q);
+
+    if (!keyword) {
+      return res.json({ ok: true, results: [], total: 0 });
+    }
+
+    const like = '%' + keyword.replace(/[%_]/g, (c) => '\\' + c) + '%';
+
+    const rows = db.prepare(`
+      SELECT id, role, content, created_at
+      FROM theater_messages
+      WHERE session_id = ?
+        AND role IN ('user', 'narration', 'character')
+        AND content LIKE ? ESCAPE '\\'
+      ORDER BY id DESC
+      LIMIT 60
+    `).all(session.id, like);
+
+    res.json({ ok: true, total: rows.length, results: rows });
+  });
+
+  // ---- 剧场记忆：剧情跑到很后面，模型早把前面的设定忘了 ----
+  app.get('/api/theater/sessions/:id/memories', (req, res) => {
+    const session = db.prepare('SELECT id FROM theater_sessions WHERE id = ?')
+      .get(req.params.id);
+
+    if (!session) {
+      return res.status(404).json({ error: '剧场会话不存在' });
+    }
+
+    const rows = db.prepare(`
+      SELECT * FROM theater_memories
+      WHERE session_id = ?
+      ORDER BY id ASC
+    `).all(session.id);
+
+    res.json({ ok: true, memories: rows });
+  });
+
+  app.post('/api/theater/sessions/:id/memories', (req, res) => {
+    const session = db.prepare('SELECT id FROM theater_sessions WHERE id = ?')
+      .get(req.params.id);
+
+    if (!session) {
+      return res.status(404).json({ error: '剧场会话不存在' });
+    }
+
+    const content = cleanText((req.body || {}).content);
+
+    if (!content) {
+      return res.status(400).json({ error: '写点要记住的内容' });
+    }
+
+    const result = db.prepare(`
+      INSERT INTO theater_memories (session_id, content)
+      VALUES (?, ?)
+    `).run(session.id, content.slice(0, 200));
+
+    const row = db.prepare('SELECT * FROM theater_memories WHERE id = ?')
+      .get(Number(result.lastInsertRowid));
+
+    res.json({ ok: true, memory: row });
+  });
+
+  app.delete('/api/theater/memories/:id', (req, res) => {
+    const row = db.prepare('SELECT * FROM theater_memories WHERE id = ?')
+      .get(req.params.id);
+
+    if (!row) {
+      return res.status(404).json({ error: '这条记忆不存在' });
+    }
+
+    db.prepare('DELETE FROM theater_memories WHERE id = ?').run(row.id);
+    res.json({ ok: true });
+  });
+
   app.post('/api/theater/sessions/:id/next', async (req, res) => {
     const session = db.prepare('SELECT * FROM theater_sessions WHERE id = ?')
       .get(req.params.id);
@@ -1436,6 +1521,18 @@ module.exports = function (app, db) {
       ? corrections.map((item, index) => `${index + 1}. ${item.content}`).join('\n')
       : '无';
 
+    // 她自己写下的记忆：不会因为对话太长被裁掉，每轮都带上
+    const memories = db.prepare(`
+      SELECT content FROM theater_memories
+      WHERE session_id = ?
+      ORDER BY id ASC
+      LIMIT 40
+    `).all(session.id);
+
+    const memoryText = memories.length
+      ? memories.map((item, index) => `${index + 1}. ${item.content}`).join('\n')
+      : '';
+
     const costSettings = readTheaterCostSettings();
 
     const history = db.prepare(`
@@ -1495,6 +1592,9 @@ module.exports = function (app, db) {
       `参演角色：\n${castText || '无'}`,
       '',
       `持续修正规则：\n${correctionText}`,
+      memoryText
+        ? `【这个剧场一直要记住的事】（每一段都要遵守，不能说忘就忘）\n${memoryText}`
+        : '',
       worldbook.text ? `【世界书】\n${trimWorldbook(worldbook.text, WORLDBOOK_MAX_CHARS)}` : '',
       calendar ? calendar : '',
       '',

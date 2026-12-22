@@ -20,7 +20,9 @@ module.exports = function (app, db) {
     context_limit: 'ui_context_limit',
     theater_lean: 'ui_theater_lean',
     theater_context_limit: 'ui_theater_context_limit',
-    theater_fab: 'ui_theater_fab'
+    theater_fab: 'ui_theater_fab',
+    theater_bg: 'ui_theater_bg',
+    theater_bg_dim: 'ui_theater_bg_dim'
   };
 
   function readSettings() {
@@ -29,7 +31,8 @@ module.exports = function (app, db) {
       WHERE key IN (
         'ui_avatar_shape', 'ui_home_note', 'ui_home_note_align',
         'ui_lean_mode', 'ui_context_limit',
-        'ui_theater_lean', 'ui_theater_context_limit', 'ui_theater_fab'
+        'ui_theater_lean', 'ui_theater_context_limit', 'ui_theater_fab',
+        'ui_theater_bg', 'ui_theater_bg_dim'
       )
     `).all();
 
@@ -45,6 +48,7 @@ module.exports = function (app, db) {
     const theaterLean = saved[KEYS.theater_lean];
     const theaterLimit = Number(saved[KEYS.theater_context_limit]);
     const theaterFab = saved[KEYS.theater_fab];
+    const theaterBgDim = Number(saved[KEYS.theater_bg_dim]);
 
     return {
       // 库里的值也可能是老版本/手改出来的脏值，读的时候按默认值兜一下
@@ -60,7 +64,13 @@ module.exports = function (app, db) {
         ? theaterLimit
         : 20,
       // 默认还是骰子，不改变她现在的习惯
-      theater_fab: THEATER_FAB_ACTIONS.includes(theaterFab) ? theaterFab : 'dice'
+      theater_fab: THEATER_FAB_ACTIONS.includes(theaterFab) ? theaterFab : 'dice',
+      // 剧场背景图：留空就是原来的纯色卡片
+      theater_bg: saved[KEYS.theater_bg] || '',
+      // 背景上面压一层多深的雾，0 到 80，太淡了字看不清
+      theater_bg_dim: Number.isFinite(theaterBgDim)
+        ? Math.min(80, Math.max(0, theaterBgDim))
+        : 30
     };
   }
 
@@ -164,6 +174,26 @@ module.exports = function (app, db) {
       }
 
       updates.push([KEYS.theater_fab, fab]);
+    }
+
+    if (body.theater_bg !== undefined) {
+      const bg = String(body.theater_bg == null ? '' : body.theater_bg).trim();
+
+      if (bg && !/^\/uploads\/[\w.-]+$/.test(bg)) {
+        return res.status(400).json({ error: '背景图得是上传后的地址' });
+      }
+
+      updates.push([KEYS.theater_bg, bg.slice(0, 300)]);
+    }
+
+    if (body.theater_bg_dim !== undefined) {
+      const dim = Number(body.theater_bg_dim);
+
+      if (!Number.isFinite(dim) || dim < 0 || dim > 80) {
+        return res.status(400).json({ error: '背景压暗程度只能 0 到 80' });
+      }
+
+      updates.push([KEYS.theater_bg_dim, String(Math.round(dim))]);
     }
 
     if (body.home_note !== undefined) {

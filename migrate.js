@@ -114,6 +114,22 @@ db.exec(`
   ON theater_messages(session_id, id ASC);
 `);
 
+// 每个剧场自己的记忆：剧情跑到后面，模型早把前面的设定忘了，
+// 这里存一些「一定要一直记住」的条目，每条单独一条，不会像修正那样被覆盖。
+createTable(`
+  CREATE TABLE IF NOT EXISTS theater_memories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_theater_memories_session
+  ON theater_memories(session_id, id ASC);
+`);
+
 /* ========== 3. 世界书 ========== */
 createTable(`
   CREATE TABLE IF NOT EXISTS worldbook_entries (

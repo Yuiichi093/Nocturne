@@ -112,6 +112,26 @@
     }
   }
 
+  // 往上跑远了就显示「回到最新」，滚回底部附近就藏起来
+  function updateToLatest() {
+    const button = $('toLatestBtn');
+    if (!button) return;
+
+    const scroller = document.scrollingElement || document.documentElement;
+    if (!scroller) return;
+
+    const left = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+    button.hidden = left < 320;
+  }
+
+  window.addEventListener('scroll', updateToLatest, { passive: true });
+  window.addEventListener('resize', updateToLatest);
+
+  $('toLatestBtn').addEventListener('click', () => {
+    scrollToBottom();
+    updateToLatest();
+  });
+
   // 加载失败时就地给提示 + 重试，别让页面永远停在「加载中...」
   function showStoryError(message, onRetry) {
     const story = $('story');
@@ -220,10 +240,16 @@
     // 初次进来时字体/图片还没把高度撑开，补两次滚动：一帧后 + 250ms；
     // 只在这里补，之后追加消息走 scrollToBottom() 就够了
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(scrollToBottom);
+      requestAnimationFrame(() => {
+        scrollToBottom();
+        updateToLatest();
+      });
     }
 
-    setTimeout(scrollToBottom, 250);
+    setTimeout(() => {
+      scrollToBottom();
+      updateToLatest();
+    }, 250);
 
     return true;
   }
@@ -696,6 +722,7 @@
         bubble.className = 'character-bubble';
         bubble.textContent = message.content || '';
 
+        block.dataset.narrationRow = String(message.id);
         block.appendChild(avatar);
         block.appendChild(bubble);
         story.appendChild(block);
@@ -1952,6 +1979,7 @@
 
       // 刚生成的这段滚到顶部，先看到新的第一行剧情
       scrollToLatestNarration();
+      updateToLatest();
     } catch (error) {
       alert('生成失败：' + error.message);
     } finally {
@@ -2108,8 +2136,6 @@
 
   $('drawBtn').addEventListener('click', openDrawSheet);
 
-  $('drawFromMoreBtn').addEventListener('click', openDrawSheet);
-
   $('drawGenerate').addEventListener('click', generateSceneImage);
 
   $('imageViewer').addEventListener('click', closeImage);
@@ -2119,6 +2145,99 @@
   });
 
   $('fabDraw').addEventListener('click', openDrawSheet);
+
+  // 剧场背景：整页一张图，可以调压暗程度。存 /api/settings/ui 里
+  async function applyTheaterBg() {
+    let bg = '';
+    let dim = 30;
+
+    try {
+      const response = await fetch('/api/settings/ui');
+      const data = await response.json();
+      const settings = (data && data.settings) || {};
+      bg = settings.theater_bg || '';
+      dim = Number(settings.theater_bg_dim);
+      if (!Number.isFinite(dim)) dim = 30;
+    } catch (error) {}
+
+    if (bg) {
+      document.body.style.setProperty('--theater-bg', 'url("' + bg + '")');
+      document.body.classList.add('theater-bg-on');
+      document.body.style.setProperty('--theater-bg-dim', String(dim / 100));
+    } else {
+      document.body.style.removeProperty('--theater-bg');
+      document.body.classList.remove('theater-bg-on');
+      document.body.style.removeProperty('--theater-bg-dim');
+    }
+  }
+
+  applyTheaterBg();
+
+  // 选一张图当背景：走 /api/upload，再存进设置
+  $('bgFile').addEventListener('change', async () => {
+    const file = $('bgFile').files && $('bgFile').files[0];
+
+    if (!file) return;
+
+    const status = $('bgStatus');
+    status.textContent = '上传中…';
+
+    try {
+      const form = new FormData();
+      form.append('image', file);
+
+      const response = await fetch('/api/upload', { method: 'POST', body: form });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) throw new Error(data.error || '上传失败');
+
+      const save = await fetch('/api/settings/ui', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theater_bg: data.url })
+      });
+
+      if (!save.ok) throw new Error('保存失败');
+
+      status.textContent = '换好了';
+      await applyTheaterBg();
+    } catch (error) {
+      status.textContent = '失败：' + error.message;
+    } finally {
+      $('bgFile').value = '';
+    }
+  });
+
+  $('bgClear').addEventListener('click', async () => {
+    try {
+      const response = await fetch('/api/settings/ui', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theater_bg: '' })
+      });
+
+      if (!response.ok) throw new Error('保存失败');
+
+      $('bgStatus').textContent = '已经改回纯色';
+      await applyTheaterBg();
+    } catch (error) {
+      $('bgStatus').textContent = '失败：' + error.message;
+    }
+  });
+
+  $('bgDim').addEventListener('change', async () => {
+    const dim = Number($('bgDim').value) || 0;
+
+    try {
+      await fetch('/api/settings/ui', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theater_bg_dim: dim })
+      });
+
+      await applyTheaterBg();
+    } catch (error) {}
+  });
 
   // 右下角这颗按钮放什么：骰子 / 生图 / 不显示，存 /api/settings/ui
   async function applyTheaterFab() {
@@ -2281,10 +2400,6 @@
 
   $('backTheater').addEventListener('click', () => {
     location.href = '/theater.html';
-  });
-
-  $('openAction').addEventListener('click', () => {
-    openSheet('actionSheet');
   });
 
   $('sendAction').addEventListener('click', () => {
@@ -2483,11 +2598,6 @@
     }
   }
 
-  $('directionBtn').addEventListener('click', () => {
-    $('directionText').value = getDirection();
-    openSheet('directionSheet');
-  });
-
   $('saveDirection').addEventListener('click', () => {
     setDirection($('directionText').value.trim());
     closeSheets();
@@ -2575,6 +2685,186 @@
         renderFabPick();
       }
     });
+  });
+
+  // ---- 剧场记忆 ----
+  async function loadMemories() {
+    const list = $('memoryList');
+    if (!list) return;
+
+    list.textContent = '读取中…';
+
+    try {
+      const response = await fetch('/api/theater/sessions/' + sessionId + '/memories');
+      const data = await response.json();
+      const rows = (data && data.memories) || [];
+
+      list.textContent = '';
+
+      if (!rows.length) {
+        list.textContent = '还没有记忆。写下想一直记住的事。';
+        return;
+      }
+
+      rows.forEach((row) => {
+        const box = document.createElement('div');
+        box.className = 'memory-row';
+
+        const text = document.createElement('span');
+        text.className = 'memory-text';
+        text.textContent = row.content;
+
+        const del = document.createElement('button');
+        del.className = 'memory-del';
+        del.type = 'button';
+        del.textContent = '删';
+        del.dataset.memoryDel = String(row.id);
+
+        box.appendChild(text);
+        box.appendChild(del);
+        list.appendChild(box);
+      });
+    } catch (error) {
+      list.textContent = '读取失败：' + error.message;
+    }
+  }
+
+  $('memoryBtn').addEventListener('click', () => {
+    openSheet('memorySheet');
+    loadMemories();
+  });
+
+  $('memoryAdd').addEventListener('click', async () => {
+    const input = $('memoryInput');
+    const content = input.value.trim();
+
+    if (!content) {
+      input.focus();
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/theater/sessions/' + sessionId + '/memories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content })
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) throw new Error(data.error || '保存失败');
+
+      input.value = '';
+      loadMemories();
+    } catch (error) {
+      alert('保存失败：' + error.message);
+    }
+  });
+
+  $('memoryList').addEventListener('click', async (event) => {
+    const del = event.target.closest('[data-memory-del]');
+    if (!del) return;
+
+    if (!confirm('删掉这条记忆？')) return;
+
+    try {
+      const response = await fetch('/api/theater/memories/' + del.dataset.memoryDel, {
+        method: 'DELETE'
+      });
+
+      if (!response.ok) throw new Error('删除失败');
+
+      loadMemories();
+    } catch (error) {
+      alert(error.message);
+    }
+  });
+
+  // ---- 检索记录 ----
+  let searchTimer = null;
+
+  async function runSearch() {
+    const list = $('searchList');
+    const keyword = $('searchInput').value.trim();
+
+    if (!keyword) {
+      list.textContent = '';
+      return;
+    }
+
+    list.textContent = '搜寻中…';
+
+    try {
+      const response = await fetch('/api/theater/sessions/' + sessionId + '/search?q=' + encodeURIComponent(keyword));
+      const data = await response.json();
+      const rows = (data && data.results) || [];
+
+      list.textContent = '';
+
+      if (!rows.length) {
+        list.textContent = '没找到相关的剧情。';
+        return;
+      }
+
+      const roleLabel = { user: '我的行动', narration: '旁白', character: '角色' };
+
+      rows.forEach((row) => {
+        const button = document.createElement('button');
+        button.className = 'search-row';
+        button.type = 'button';
+        button.dataset.searchGo = String(row.id);
+        button.dataset.searchRole = String(row.role || '');
+
+        const role = document.createElement('span');
+        role.className = 'search-role';
+        role.textContent = roleLabel[row.role] || row.role;
+
+        const body = document.createElement('span');
+        const plain = String(row.content || '').replace(/\s+/g, ' ').trim();
+        body.textContent = plain.length > 90 ? plain.slice(0, 90) + '…' : plain;
+
+        button.appendChild(role);
+        button.appendChild(body);
+        list.appendChild(button);
+      });
+    } catch (error) {
+      list.textContent = '搜索失败：' + error.message;
+    }
+  }
+
+  $('searchBtn').addEventListener('click', () => {
+    openSheet('searchSheet');
+    $('searchInput').focus();
+  });
+
+  $('searchInput').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 300);
+  });
+
+  $('searchList').addEventListener('click', (event) => {
+    const row = event.target.closest('[data-search-go]');
+    if (!row) return;
+
+    const id = row.dataset.searchGo;
+    const role = row.dataset.searchRole || '';
+
+    // 旁白和角色是 narrationRow，用户行动是 userRow，各自有标记
+    let target = null;
+
+    if (role === 'user') {
+      target = document.querySelector('[data-user-row="' + id + '"]');
+    } else {
+      target = document.querySelector('[data-narration-row="' + id + '"]');
+    }
+
+    closeSheets();
+
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center', inline: 'nearest' });
+      target.classList.add('flash');
+      setTimeout(() => target.classList.remove('flash'), 1200);
+    }
   });
 
   // 「更多」里当前选中的那颗右下角按钮
