@@ -1212,22 +1212,12 @@ module.exports = function (app, db) {
       return res.status(400).json({ error: '还没有旁白可以重写' });
     }
 
-    const versions = optionRowsOfNarration(session.id, Number(lastNarration.id));
-    let removed = 0;
-
-    versions.forEach((row) => {
-      db.prepare('DELETE FROM theater_messages WHERE id = ?').run(row.id);
-      removed += 1;
-    });
-
-    db.prepare('DELETE FROM theater_messages WHERE id = ?').run(lastNarration.id);
-    removed += 1;
-
+    // 重写不再删掉旧的旁白和选项，旧版本留在记录里（她想要能翻回去看到之前的内容）
     res.json({
       ok: true,
       needs_next: true,
       narration_id: Number(lastNarration.id),
-      removed
+      removed: 0
     });
   });
 

@@ -2,6 +2,14 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
+  <script>
+    // 跟各页共用同一个夜间模式开关（放在最前面，第一帧就用对颜色，不闪）
+    try {
+      if (localStorage.getItem('saudade-theme') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    } catch (e) {}
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7f7" id="themeColor">
   <meta name="apple-mobile-web-app-title" content="Nocturne">
@@ -701,9 +709,9 @@
               <option value="noto-sans">Noto 黑体</option>
               <option value="wenkai">霞鹜文楷</option>
               <option value="rounded">文渊圆体</option>
-              <option value="condensed">窄体</option>
-              <option value="mono">等宽</option>
-              <option value="casual">手写</option>
+              <option value="condensed">窄体（仅英文）</option>
+              <option value="mono">等宽（仅英文）</option>
+              <option value="casual">手写（仅英文）</option>
             </select>
           </label>
           <div class="app-bg-row">

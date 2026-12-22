@@ -1671,12 +1671,12 @@
     }
   }
 
-  // 整段重写：先删最后一段旁白 + 这一步所有选项版本，再走一次自然续写。
+  // 整段重写：旧的旁白和选项都留着，再走一次自然续写，新内容接在后面。
   // 生成中把卡片头部按钮全禁掉、按钮文字显示「重写中…」。
   async function rewriteSegment() {
     if (sending) return;
 
-    const confirmed = confirm('把这一段旁白和它的选项一起重写？');
+    const confirmed = confirm('重写这一段？原来这段旁白和选项会留着，新内容接在后面。');
     if (!confirmed) return;
 
     sending = true;

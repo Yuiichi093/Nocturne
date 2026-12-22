@@ -528,7 +528,7 @@ html[data-theme="dark"] .bottom-nav {
   border: 0;
   border-radius: 18px;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink);
   font: inherit;
   font-size: calc(12px * var(--font-scale, 1));
   font-weight: 500;

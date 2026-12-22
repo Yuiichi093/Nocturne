@@ -2,6 +2,14 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
+  <script>
+    // 跟首页共用同一个夜间模式开关（放在最前面，第一帧就用对颜色，不闪）
+    try {
+      if (localStorage.getItem('saudade-theme') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    } catch (e) {}
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7f7" id="themeColor">
   <meta name="apple-mobile-web-app-title" content="Nocturne">
@@ -10,14 +18,6 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Nocturne · 登录</title>
-  <script>
-    // 跟首页共用同一个夜间模式开关
-    try {
-      if (localStorage.getItem('saudade-theme') === 'dark') {
-        document.documentElement.dataset.theme = 'dark';
-      }
-    } catch (e) {}
-  </script>
   <style>
     :root {
       --bg: #f7f7f7;

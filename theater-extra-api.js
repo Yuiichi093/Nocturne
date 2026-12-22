@@ -152,41 +152,20 @@ module.exports = function (app, db) {
       VALUES (?, ?, 1)
     `).run(session.id, content);
 
-    const lastOptions = db.prepare(`
-      SELECT * FROM theater_messages
-      WHERE session_id = ? AND role = 'options'
-      ORDER BY id DESC
+    // 修正后也不删旧的旁白和选项，旧版本留在记录里能翻回去看。
+    // 只要还有内容就触发一次重新生成。
+    const hasStory = db.prepare(`
+      SELECT id FROM theater_messages
+      WHERE session_id = ? AND role IN ('narration', 'options')
       LIMIT 1
     `).get(session.id);
-
-    const lastNarration = db.prepare(`
-      SELECT * FROM theater_messages
-      WHERE session_id = ? AND role = 'narration'
-      ORDER BY id DESC
-      LIMIT 1
-    `).get(session.id);
-
-    let deletedOptions = 0;
-    let deletedNarration = 0;
-
-    if (lastOptions) {
-      db.prepare('DELETE FROM theater_messages WHERE id = ?')
-        .run(lastOptions.id);
-      deletedOptions = 1;
-
-      if (lastNarration) {
-        db.prepare('DELETE FROM theater_messages WHERE id = ?')
-          .run(lastNarration.id);
-        deletedNarration = 1;
-      }
-    }
 
     res.json({
       ok: true,
       correction: content,
-      deleted_options: deletedOptions,
-      deleted_narration: deletedNarration,
-      needs_next: deletedOptions === 1
+      deleted_options: 0,
+      deleted_narration: 0,
+      needs_next: Boolean(hasStory)
     });
   });
 };

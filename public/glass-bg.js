@@ -119,15 +119,29 @@
       return;
     }
 
-    document.fonts.load('16px "' + m[1] + '"', '中文测试')
-      .then(function (loaded) {
-        el.textContent = (loaded && loaded.length)
-          ? '字体已加载：' + m[1]
-          : '字体没加载出来（' + m[1] + '）';
-      })
-      .catch(function (error) {
-        el.textContent = '字体加载失败：' + (error && error.message ? error.message : '未知');
-      });
+    var familyName = m[1];
+
+    // 中文和英文分开测：有些字体（手写/等宽/窄体）只有英文字形，
+    // 拿中文去测会误报「没加载出来」，其实它确实加载了，只是没有中文。
+    Promise.all([
+      document.fonts.load('16px "' + familyName + '"', '中文测试')
+        .then(function (rows) { return !!(rows && rows.length); })
+        .catch(function () { return false; }),
+      document.fonts.load('16px "' + familyName + '"', 'abc')
+        .then(function (rows) { return !!(rows && rows.length); })
+        .catch(function () { return false; })
+    ]).then(function (result) {
+      var hasCjk = result[0];
+      var hasLatin = result[1];
+
+      if (hasCjk) {
+        el.textContent = '字体已加载（含中文）：' + familyName;
+      } else if (hasLatin) {
+        el.textContent = '字体已加载，但这套没有中文字形：' + familyName;
+      } else {
+        el.textContent = '字体没加载出来（' + familyName + '）';
+      }
+    });
   }
 
   // 字号和粗细：字号缩放走 --font-scale（全站字号都乘这个数），
@@ -171,6 +185,10 @@
         var bg = settings.app_bg || '';
         var dim = Number(settings.app_bg_dim);
         if (!isFinite(dim)) dim = 30;
+        // 存一份，下次进页面先拿它铺上，不用等接口回来
+        try {
+          localStorage.setItem('nocturne-bg-cache', JSON.stringify({ bg: bg, dim: dim }));
+        } catch (e) {}
         apply(bg, dim);
         applyFont(settings.app_font || 'system');
         applySize(settings.app_font_size);
@@ -329,6 +347,11 @@
   }
 
   function start() {
+    // 先用上次记下的背景铺上，避免接口回来之前闪一下默认底色
+    try {
+      var cached = JSON.parse(localStorage.getItem('nocturne-bg-cache') || 'null');
+      if (cached && cached.bg) apply(cached.bg, Number(cached.dim) || 0);
+    } catch (e) {}
     load();
     bindControls();
   }
