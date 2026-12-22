@@ -3,7 +3,7 @@
 module.exports = function (app, db) {
   const AVATAR_SHAPES = ['circle', 'square'];
   // 全站字体：只给这几个，写进 CSS 变量，没选就是系统默认
-  const APP_FONTS = ['', 'system', 'serif', 'round', 'mono', 'kai'];
+  const APP_FONTS = ['', 'system', 'serif', 'condensed', 'mono', 'casual'];
   const ALIGNMENTS = ['left', 'center', 'right'];
   const HOME_NOTE_MAX = 500;
   // 省 token 模式的开关和上下文档位：档位只给四个，太少会丢剧情，太多就白烧钱

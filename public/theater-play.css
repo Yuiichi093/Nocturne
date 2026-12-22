@@ -265,12 +265,6 @@ html[data-theme="dark"] .play-header {
   margin-bottom: 4px;
 }
 
-/* 五个小按钮挤不进一行时会换行，换行后那两格别跑到右边，
-   整排左对齐、跟着标题走，看着才不乱 */
-.options-head-actions {
-  justify-content: flex-start;
-}
-
 .options-head h2 {
   margin: 0;
   flex: 0 0 auto;
@@ -284,7 +278,8 @@ html[data-theme="dark"] .play-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  /* 挤不下换行后，第二行跟着左边走，别飘到右边去 */
+  justify-content: flex-start;
   gap: 4px 6px;
   flex: 1 1 auto;
   min-width: 0;

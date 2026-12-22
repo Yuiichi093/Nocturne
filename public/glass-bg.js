@@ -33,15 +33,25 @@
   }
 
   // 全站字体：每个名字对应一段字体栈，空就是系统默认
+  // 全站字体：用系统里真有的字体族，不然都回退成同一个黑体，看起来一模一样
   var FONT_STACKS = {
     system: '',
-    serif: '"Noto Serif SC", "Songti SC", "Source Han Serif SC", serif',
-    round: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
-    mono: 'ui-monospace, "Roboto Mono", Menlo, Consolas, monospace',
-    kai: '"Kaiti SC", "STKaiti", "KaiTi", "Noto Serif SC", serif'
+    serif: 'serif',
+    condensed: '"sans-serif-condensed", sans-serif-condensed, sans-serif',
+    mono: 'monospace',
+    casual: '"casual", cursive'
   };
 
-  function applyFont(name) {
+  // 每种字体的额外手感：衬线体字重轻一点，等宽加一点字距
+  var FONT_TWEAKS = {
+    system: {},
+    serif: { 'font-weight': '400', 'letter-spacing': '0.01em' },
+    condensed: { 'letter-spacing': '0.02em' },
+    mono: { 'letter-spacing': '0.01em' },
+    casual: { 'letter-spacing': '0.01em' }
+  };
+
+function applyFont(name) {
     var root = document.documentElement;
     var stack = FONT_STACKS[name];
 
@@ -50,6 +60,15 @@
     } else {
       root.style.removeProperty('--app-font');
     }
+    // 光换字体族在手机上看不太出差别，衬线体 / 等宽顺手调一下字距
+    if (name === 'serif') {
+      root.style.setProperty('--app-font-tracking', '0.02em');
+    } else if (name === 'mono') {
+      root.style.setProperty('--app-font-tracking', '0.01em');
+    } else {
+      root.style.removeProperty('--app-font-tracking');
+    }
+
     root.setAttribute('data-app-font', name || 'system');
   }
 

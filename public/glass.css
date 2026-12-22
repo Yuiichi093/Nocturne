@@ -362,3 +362,8 @@ html[data-theme="dark"] body.app-bg-on .variant-sheet,
 html[data-theme="dark"] body.app-bg-on .message-row.character .bubble {
   background: rgba(28, 28, 30, 0.52);
 }
+
+/* 全站字体选的是衬线 / 等宽时，字距跟着松一点，手机上才看得出差别 */
+html[data-app-font] body {
+  letter-spacing: var(--app-font-tracking, normal);
+}
