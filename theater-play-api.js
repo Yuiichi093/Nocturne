@@ -1834,10 +1834,12 @@ module.exports = function (app, db) {
     const started = Date.now();
 
     try {
-      // 推理模型会把额度花在思考上、正文为空，requestChat 里会自动翻额度重试
+      // 推理模型会把额度花在思考上、正文为空，requestChat 里会自动翻额度重试；
+      // retryOnLength：正文被截断（写了一半就断）也会加额度重来一次，避免只有几百字
       const { content: rawReply, data } = await requestChat(modelRow, payload, {
         timeoutMs: 90000,
-        usageSource: 'theater'
+        usageSource: 'theater',
+        retryOnLength: true
       });
 
       const parsed = parseTheaterJson(rawReply);

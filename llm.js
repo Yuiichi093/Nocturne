@@ -325,7 +325,17 @@ async function requestChat(modelRow, payload, options) {
     const message = choice.message || {};
     const content = extractContent(message, choice).trim();
 
+    const finishReason = String(choice.finish_reason || '');
+
     if (content) {
+      // 被额度截断的正文多半是半截戏：调方允许的话，加点额度重来一次
+      // （只给剧场开，聊天不跟着变）
+      if (finishReason === 'length' && opts.retryOnLength && attempt < retries) {
+        maxTokens = Math.min(12000, Math.max(1200, maxTokens * 2));
+        lastError = new Error('正文被截断了，加大额度重试中');
+        continue;
+      }
+
       // 成功拿到正文才记账：失败/重试中的空回复不占账本
       recordUsage(payload, data, options);
 
