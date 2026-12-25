@@ -1623,7 +1623,7 @@ module.exports = function (app, db) {
     const castText = castTextParts.join('\n\n');
 
     const corrections = db.prepare(`
-      SELECT content FROM theater_corrections
+      SELECT content, refs_json FROM theater_corrections
       WHERE session_id = ? AND active = 1
       ORDER BY id DESC
       LIMIT 5
@@ -1632,6 +1632,33 @@ module.exports = function (app, db) {
     const correctionText = corrections.length
       ? corrections.map((item, index) => `${index + 1}. ${item.content}`).join('\n')
       : '无';
+
+    // 修正时她指定要读的旧剧情：把那些旁白的内容找出来塞进提示词
+    const refIds = [];
+
+    corrections.forEach((item) => {
+      try {
+        const parsed = JSON.parse(String(item.refs_json || '[]'));
+        if (Array.isArray(parsed)) {
+          parsed.forEach((id) => {
+            const n = Number(id);
+            if (n > 0 && !refIds.includes(n)) refIds.push(n);
+          });
+        }
+      } catch (error) {}
+    });
+
+    const refText = refIds.length
+      ? db.prepare(`
+          SELECT id, content FROM theater_messages
+          WHERE session_id = ? AND role = 'narration' AND id IN (${refIds.map(() => '?').join(',')})
+          ORDER BY id ASC
+        `).all(session.id, ...refIds).map((row, index) => {
+          const text = stripMetaNotes(String(row.content || '')).trim();
+          const clipped = text.length > 1200 ? text.slice(0, 1200) + '…' : text;
+          return `【第 ${index + 1} 段回顾】\n${clipped}`;
+        }).join('\n\n')
+      : '';
 
     // 她自己写下的记忆：不会因为对话太长被裁掉，每轮都带上
     const memories = db.prepare(`
@@ -1690,7 +1717,8 @@ module.exports = function (app, db) {
           '3. 角色对白要符合角色人设。',
           '4. 可以自由描写所有角色；选项写成第三人称主角能做的事。',
           '5. 不要在正文里写任何括号注释、创作说明、推理过程，也不要写"接下来可以…"这类提示；只写故事本身。',
-          '6. 严格按下面格式输出，不要输出 Markdown 代码块。'
+          '6. 旁白至少 1000 字，把这一段的动作、对话、环境和心理写足，别两三句就收。',
+          '7. 严格按下面格式输出，不要输出 Markdown 代码块。'
         ]
       : [
           '1. 用第二人称"你"描述用户。',
@@ -1698,7 +1726,8 @@ module.exports = function (app, db) {
           '3. 角色对白要符合角色人设。',
           '4. 不要替用户做决定，不要替用户说台词。',
           '5. 不要在正文里写任何括号注释、创作说明、推理过程，也不要写"接下来可以…"这类提示；只写故事本身。',
-          '6. 严格按下面格式输出，不要输出 Markdown 代码块。'
+          '6. 旁白至少 1000 字，把这一段的动作、对话、环境和心理写足，别两三句就收。',
+          '7. 严格按下面格式输出，不要输出 Markdown 代码块。'
         ];
 
     const systemPrompt = [
@@ -1715,6 +1744,9 @@ module.exports = function (app, db) {
       `参演角色：\n${castText || '无'}`,
       '',
       `持续修正规则：\n${correctionText}`,
+      refText
+        ? `【她让你回顾的旧剧情】（用来对齐前面发生过的事，别跟它们矛盾）\n${refText}`
+        : '',
       memoryText
         ? `【这个剧场一直要记住的事】（每一段都要遵守，不能说忘就忘）\n${memoryText}`
         : '',
@@ -1797,7 +1829,7 @@ module.exports = function (app, db) {
     // 输出额度：不再无条件 3000。4 个选项写得完就行，
     // 但也不能压到 1200 以下，不然长旁白会被截断。
     const configuredTokens = Number(modelRow.max_tokens) || 0;
-    payload.max_tokens = Math.min(Math.max(configuredTokens, 1200), 2400);
+    payload.max_tokens = Math.min(Math.max(configuredTokens, 2000), 4000);
 
     const started = Date.now();
 

@@ -357,6 +357,8 @@ addColumnIfMissing('theater_sessions', 'world_id', 'INTEGER NOT NULL DEFAULT 0')
 addColumnIfMissing('theater_sessions', 'identity_refs', "TEXT NOT NULL DEFAULT ''");
 // 这个剧场里额外挑的世界书条目（JSON 数组的条目 id；空字符串 = 不限制，全部启用）
 addColumnIfMissing('theater_sessions', 'worldbook_ids', "TEXT NOT NULL DEFAULT ''");
+// 修正时顺便让它读的旧剧情片段（narration id 的 JSON 数组）
+addColumnIfMissing('theater_corrections', 'refs_json', "TEXT NOT NULL DEFAULT ''");
 
 /* ========== 9.5 剧场选项版本回填 ========== */
 // 以前 options 行的 meta_json 只有 { options }，没记 narration_id / version。

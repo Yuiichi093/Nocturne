@@ -2546,6 +2546,62 @@
     }
   });
 
+  // 修正面板里：列出最近的剧情段落让她挑「顺便读哪几段」
+  async function loadCorrectRefs() {
+    const box = $('correctRefs');
+    if (!box) return;
+
+    box.textContent = '读取中…';
+
+    try {
+      const response = await fetch(
+        '/api/theater/sessions/' + sessionId + '/history?limit=60'
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) throw new Error(data.error || '读取失败');
+
+      const steps = Array.isArray(data.steps) ? data.steps : [];
+
+      box.innerHTML = '';
+
+      if (!steps.length) {
+        box.textContent = '还没有可回顾的剧情。';
+        return;
+      }
+
+      steps.slice().reverse().forEach((step) => {
+        const row = document.createElement('label');
+        row.className = 'worldbook-row';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = String(step.narration_id);
+
+        const text = document.createElement('span');
+        text.className = 'worldbook-title';
+        text.textContent = '第 ' + (Number(step.index) + 1) + ' 段：' + (step.preview || '');
+
+        row.appendChild(checkbox);
+        row.appendChild(text);
+        box.appendChild(row);
+      });
+    } catch (error) {
+      box.textContent = '读取失败：' + error.message;
+    }
+  }
+
+  function selectedRefIds() {
+    const ids = [];
+
+    document.querySelectorAll('#correctRefs input:checked').forEach((input) => {
+      const n = Number(input.value);
+      if (n > 0) ids.push(n);
+    });
+
+    return ids;
+  }
+
   $('saveRewrite').addEventListener('click', async () => {
     const content = $('correctionText').value.trim();
     if (!content) return;
@@ -2559,7 +2615,7 @@
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ content })
+          body: JSON.stringify({ content, refs: selectedRefIds() })
         }
       );
 
@@ -2573,7 +2629,8 @@
       closeSheets();
 
       if (data.needs_next) {
-        await sendAction('');
+        // 修正之后要重写当前这一段，不是接着往下写（跟以前一样的问题）
+        await sendAction('', { force: true, rewriteOf: latestNarrationId });
       } else {
         await loadMessages();
       }
@@ -2772,6 +2829,10 @@
 
       if (panel === 'album') {
         renderAlbum();
+      }
+
+      if (panel === 'correct') {
+        loadCorrectRefs();
       }
     });
   });

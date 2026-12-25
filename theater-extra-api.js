@@ -146,11 +146,20 @@ module.exports = function (app, db) {
       return res.status(400).json({ error: '修正内容不能为空' });
     }
 
+    // 她挑的「顺便读一下」的旧剧情：narration id 数组，存成 JSON
+    let refs = [];
+
+    if (Array.isArray(req.body && req.body.refs)) {
+      refs = req.body.refs
+        .map((item) => Number(item))
+        .filter((item) => item > 0);
+    }
+
     db.prepare(`
       INSERT INTO theater_corrections
-        (session_id, content, active)
-      VALUES (?, ?, 1)
-    `).run(session.id, content);
+        (session_id, content, active, refs_json)
+      VALUES (?, ?, 1, ?)
+    `).run(session.id, content, refs.length ? JSON.stringify(refs) : '');
 
     // 修正后也不删旧的旁白和选项，旧版本留在记录里能翻回去看。
     // 只要还有内容就触发一次重新生成。

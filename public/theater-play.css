@@ -1292,6 +1292,14 @@ body.sheet-open {
 
 #worldbookList { white-space: normal; }
 
+/* 修正面板里可勾选的旧剧情列表：限高滚动，别把面板撑爆 */
+.correct-refs {
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: normal;
+  border-top: 1px solid var(--line);
+}
+
 .worldbook-row {
   display: flex;
   align-items: center;
