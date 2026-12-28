@@ -672,15 +672,27 @@ app.post('/api/models/catalog', async (req, res) => {
 // 按站点看全量模型：这家 Key 能用的所有模型，标出哪些已经添加过
 app.post('/api/sites/catalog', async (req, res) => {
   const body = req.body || {};
-  const baseUrl = cleanText(body.base_url).replace(/\/+$/, '');
-
-  if (!baseUrl) {
-    return res.status(400).json({ error: '先填 Base URL' });
-  }
+  let baseUrl = cleanText(body.base_url).replace(/\/+$/, '');
 
   // Key 优先用传进来的，没传就沿用这家站点已经存过的那条
   let apiKey = cleanText(body.api_key);
   let extraHeaders = body.extra_headers;
+
+  // 前端「刷新」只传了 model_id（界面上的站点卡片），那就照这条模型把
+  // Base URL 也一起带出来 —— 不然会一直报「先填 Base URL」
+  if (!baseUrl && body.model_id) {
+    const savedUrl = db.prepare(`
+      SELECT base_url FROM model_profiles WHERE id = ?
+    `).get(body.model_id);
+
+    if (savedUrl) {
+      baseUrl = cleanText(savedUrl.base_url).replace(/\/+$/, '');
+    }
+  }
+
+  if (!baseUrl) {
+    return res.status(400).json({ error: '先填 Base URL' });
+  }
 
   if (!apiKey || !extraHeaders) {
     const saved = body.model_id
