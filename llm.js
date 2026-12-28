@@ -7,9 +7,21 @@ const fs = require('fs');
 const path = require('path');
 const db = require('./db');
 
+// 有的服务商会把接口挂在 /v1 下面，但用户填 Base URL 时常常只填域名
+// （比如 https://www.firmiana.cn），直接拼 /chat/completions 就会 404。
+// 没有版本段就补 /v1 —— 跟「拉取模型列表」那边两路都试的做法对齐。
 function buildChatUrl(baseUrl) {
   const clean = String(baseUrl || '').trim().replace(/\/+$/, '');
   if (clean.endsWith('/chat/completions')) return clean;
+  if (/\/v\d+$/i.test(clean)) return clean + '/chat/completions';
+  return clean + '/v1/chat/completions';
+}
+
+// 兜底：如果没有 /v1 的那条更对（少数服务商），就退回原来的路径
+function fallbackChatUrl(baseUrl) {
+  const clean = String(baseUrl || '').trim().replace(/\/+$/, '');
+  if (clean.endsWith('/chat/completions')) return '';
+  if (/\/v\d+$/i.test(clean)) return '';
   return clean + '/chat/completions';
 }
 
@@ -275,7 +287,7 @@ async function requestChat(modelRow, payload, options) {
     let text = '';
 
     try {
-      const response = await fetch(buildChatUrl(modelRow.base_url), {
+      let response = await fetch(buildChatUrl(modelRow.base_url), {
         method: 'POST',
         headers: buildChatHeaders(modelRow),
         body: JSON.stringify(body),
@@ -283,6 +295,20 @@ async function requestChat(modelRow, payload, options) {
       });
 
       text = await response.text();
+
+      // 补了 /v1 还是 404：换回原来的路径再试一次（有的服务商没有 /v1）
+      const alternateUrl = fallbackChatUrl(modelRow.base_url);
+
+      if (!response.ok && response.status === 404 && alternateUrl) {
+        response = await fetch(alternateUrl, {
+          method: 'POST',
+          headers: buildChatHeaders(modelRow),
+          body: JSON.stringify(body),
+          signal: controller.signal
+        });
+
+        text = await response.text();
+      }
 
       if (!response.ok) {
         const error = new Error(upstreamErrorText(response.status, text));

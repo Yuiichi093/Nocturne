@@ -735,7 +735,9 @@
       const response = await fetch(url, options);
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.error || '请求失败');
+        // 带状态码：出错时能看出到底是 404（路径不对）还是 401（Key 不对）
+        // 还是 500（服务端自己挂了）
+        throw new Error(data.error || ('请求失败（HTTP ' + response.status + '）'));
       }
       return data;
     }

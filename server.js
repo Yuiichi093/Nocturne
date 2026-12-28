@@ -179,10 +179,12 @@ function safeJsonParse(text, fallback) {
   }
 }
 
+// 跟 llm.js 里的保持一致：Base URL 没版本段时补 /v1
 function buildChatUrl(baseUrl) {
   const clean = String(baseUrl || '').trim().replace(/\/+$/, '');
   if (clean.endsWith('/chat/completions')) return clean;
-  return clean + '/chat/completions';
+  if (/\/v\d+$/i.test(clean)) return clean + '/chat/completions';
+  return clean + '/v1/chat/completions';
 }
 
 // 各家报错格式不一样，但「模型不存在」这件事大家都用了差不多的字眼，
