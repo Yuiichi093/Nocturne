@@ -1092,9 +1092,14 @@
             method: 'POST'
           });
           const reply = data.reply || 'OK';
-          setStatus(/\n/.test(reply) ? reply : '连接成功：' + reply);
+          const message = /\n/.test(reply) ? reply : '连接成功：' + reply;
+          setStatus(message);
+          // 状态栏在表单最底下，点站点卡片里的「测试」时常常滚在屏幕外，
+          // 所以再弹一下，结果能立刻看见
+          alert(message);
         } catch (error) {
           setStatus('测试失败：' + error.message);
+          alert('测试失败：' + error.message);
         }
       }
 
