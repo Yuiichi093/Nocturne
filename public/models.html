@@ -450,8 +450,137 @@
       font-size: calc(11px * var(--font-scale, 1));
     }
 
+
+    /* 自带的输入弹窗，替代系统 prompt */
+    .ask-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .ask-mask[hidden] { display: none; }
+
+    .ask-card {
+      width: 100%;
+      max-width: 420px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+      display: grid;
+      gap: 12px;
+    }
+
+    .ask-title {
+      font-size: calc(16px * var(--font-scale, 1));
+      font-weight: 600;
+    }
+
+    .ask-message {
+      font-size: calc(12px * var(--font-scale, 1));
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .ask-message:empty { display: none; }
+
+    .ask-card input {
+      background: rgba(0, 0, 0, 0.035);
+      font-size: calc(14px * var(--font-scale, 1));
+    }
+
+    .ask-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .ask-actions button {
+      flex: 1;
+      padding: 11px 12px;
+      font-size: calc(13px * var(--font-scale, 1));
+    }
+
+    .ask-actions .ghost {
+      border-color: var(--line);
+      color: var(--muted);
+    }
   </style>
   <link rel="stylesheet" href="/glass.css">
+  <style>
+    /* glass.css 会把站点卡片里的「已添加的模型」也套一层白玻璃，盖掉它，只留分隔线 */
+    body.app-bg-on .site-body .model-item,
+    html[data-theme="dark"] body.app-bg-on .site-body .model-item {
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    body.app-bg-on .site-body .model-item:last-child { border-bottom: 0; }
+
+    /* 展开的站点：里面不套盒子，全部贴平 */
+    .site-all {
+      margin: 0;
+      padding: 12px 0 10px;
+      border: 0;
+      border-bottom: 1px dashed var(--line);
+      border-radius: 0;
+      background: transparent;
+    }
+
+    .site-all .catalog-item {
+      padding: 4px 10px;
+      border-color: var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink);
+      font-size: calc(11px * var(--font-scale, 1));
+    }
+
+    .site-all .catalog-item.on {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .site-all-head .ghost {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: calc(11px * var(--font-scale, 1));
+    }
+
+    /* 已添加模型的操作按钮：小胶囊，一行排得下几个 */
+    .site-body .item-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .site-body .item-actions button {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: calc(11px * var(--font-scale, 1));
+      line-height: 1.4;
+      white-space: nowrap;
+      overflow: visible;
+      text-overflow: clip;
+    }
+  </style>
   <script src="/glass-bg.js"></script>
 </head>
 <body>
@@ -548,8 +677,62 @@
     <div id="status">等待操作。</div>
   </form>
 
+  <div class="ask-mask" id="askMask" hidden>
+    <div class="ask-card" role="dialog" aria-modal="true">
+      <div class="ask-title" id="askTitle"></div>
+      <div class="ask-message" id="askMessage"></div>
+      <input id="askInput" type="text" autocomplete="off">
+      <div class="ask-actions">
+        <button class="ghost" type="button" id="askCancel">取消</button>
+        <button type="button" id="askOk">确定</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const $ = (id) => document.getElementById(id);
+
+    // 自带的输入弹窗：返回输入的字符串，取消返回 null
+    function askInput(title, message, value, placeholder) {
+      return new Promise((resolve) => {
+        const mask = $('askMask');
+        const input = $('askInput');
+        const ok = $('askOk');
+        const cancel = $('askCancel');
+
+        $('askTitle').textContent = title || '';
+        $('askMessage').textContent = message || '';
+        input.value = value === null || value === undefined ? '' : String(value);
+        input.placeholder = placeholder || '';
+        mask.hidden = false;
+
+        setTimeout(() => input.focus(), 30);
+
+        function finish(result) {
+          mask.hidden = true;
+          ok.removeEventListener('click', onOk);
+          cancel.removeEventListener('click', onCancel);
+          mask.removeEventListener('click', onMask);
+          input.removeEventListener('keydown', onKey);
+          resolve(result);
+        }
+
+        function onOk() { finish(input.value); }
+        function onCancel() { finish(null); }
+        function onMask(event) { if (event.target === mask) finish(null); }
+        function onKey(event) {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            finish(input.value);
+          }
+        }
+
+        ok.addEventListener('click', onOk);
+        cancel.addEventListener('click', onCancel);
+        mask.addEventListener('click', onMask);
+        input.addEventListener('keydown', onKey);
+      });
+    }
 
     // 最上面：当前在用的三个模型，横着一行一行，一眼看得出是哪个
     function renderFavorites(rows) {
@@ -1093,7 +1276,7 @@
       if (siteNameId) {
         const site = savedRows.filter((item) => siteKey(item) === siteNameId)[0];
         const current = (site && site.site_name) || (site && site.name) || '';
-        const name = prompt('这个站点叫什么？', current);
+        const name = await askInput('这个站点叫什么？', '', current);
 
         if (name === null || !name.trim()) return;
 
@@ -1186,7 +1369,7 @@
         const hint = mode === 'per_call'
           ? '现在按次计费，一次 ¥' + Number(price).toFixed(2) + '。\n改成什么？填数字 = 每次多少元；填 token = 改回按 token 计费。'
           : '现在按 token 计费。\n改成按次计费就填一次多少钱（元，比如 0.02）；填 0 就是改回按 token。';
-        const answer = prompt(hint, mode === 'per_call' ? price : '');
+        const answer = await askInput('计费方式', hint, mode === 'per_call' ? price : '', '例如 0.02');
         if (answer === null) return;
 
         const text = answer.trim();
@@ -1230,7 +1413,7 @@
           }
 
           const shown = data.balance === null ? '' : String(data.balance);
-          const answer = prompt('这个站点还剩多少钱？（元，手动填）', shown);
+          const answer = await askInput('这个站点还剩多少钱？', '手动填一个数就行，下次直接显示。', shown, '例如 12.5');
           if (answer === null) return;
 
           const value = Number(answer.trim());
@@ -1255,7 +1438,7 @@
       // 改名：收藏区里同名的一堆认不出来
       if (renameId) {
         const row = savedRows.filter((item) => String(item.id) === String(renameId))[0];
-        const name = prompt('改成什么名字？', row ? row.name : '');
+        const name = await askInput('改成什么名字？', '', row ? row.name : '');
 
         if (name === null || !name.trim()) return;
 
@@ -1276,7 +1459,7 @@
       // 给这条模型起一个文件夹名（自己写，留空就是不分文件夹）
       if (folderId) {
         const row = savedRows.filter((item) => String(item.id) === String(folderId))[0];
-        const name = prompt('放进哪个文件夹？（留空 = 不归类）', row ? row.folder || '' : '');
+        const name = await askInput('放进哪个文件夹？', '留空 = 不归类。', row ? row.folder || '' : '');
 
         if (name === null) return;
 
@@ -1391,7 +1574,7 @@
       }
 
       if (keyId) {
-        const value = prompt('粘贴这个模型的 API Key（sk- 开头那一串）：');
+        const value = await askInput('补填 API Key', '粘贴 sk- 开头那一串。', '', 'sk-...');
 
         if (!value || !value.trim()) return;
 
