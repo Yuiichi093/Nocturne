@@ -287,6 +287,10 @@ addColumnIfMissing('model_profiles', 'favorite', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('model_profiles', 'folder', "TEXT NOT NULL DEFAULT ''");
 // 站点自定义名：同一个站点的模型各自存一份，取第一条非空的显示
 addColumnIfMissing('model_profiles', 'site_name', "TEXT NOT NULL DEFAULT ''");
+// 计费方式：token=按 token 量（DeepSeek 那种），per_call=按次（第三方站常见）
+addColumnIfMissing('model_profiles', 'billing_mode', "TEXT NOT NULL DEFAULT 'token'");
+// 按次计费时，每调一次多少钱（元）
+addColumnIfMissing('model_profiles', 'price_per_call', 'REAL NOT NULL DEFAULT 0');
 addColumnIfMissing('characters', 'ref_image', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('user_personas', 'ref_image', "TEXT NOT NULL DEFAULT ''");
 
@@ -511,6 +515,26 @@ createTable(`
 
 createTable(`
   CREATE INDEX IF NOT EXISTS idx_usage_logs_created ON usage_logs(created_at);
+`);
+
+// 这条账是哪个模型配置打出去的 + 当时按它算出来多少钱（元）
+addColumnIfMissing('usage_logs', 'model_profile_id', 'INTEGER NOT NULL DEFAULT 0');
+addColumnIfMissing('usage_logs', 'cost_yuan', 'REAL');
+
+// 站点余额：用过的每个 base_url 记一份，能查就查，查不到就让她手动填
+createTable(`
+  CREATE TABLE IF NOT EXISTS site_balances (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    base_url TEXT NOT NULL DEFAULT '',
+    balance REAL NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'CNY',
+    note TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'manual',
+    updated_at TEXT NOT NULL DEFAULT ''
+  );
+`);
+createTable(`
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_site_balances_url ON site_balances(base_url);
 `);
 
   return { defaultWorldId };

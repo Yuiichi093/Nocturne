@@ -1217,6 +1217,34 @@ body.sheet-open {
   margin-top: 0;
 }
 
+.model-pick-toggle {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+  letter-spacing: 0.04em;
+}
+
+.model-pick-toggle::after { content: ' ▸'; }
+
+.model-pick-toggle.open::after { content: ' ▾'; }
+
+.model-pick-body,
+.model-site-body {
+  display: grid;
+  gap: 6px;
+}
+
+.model-pick-body[hidden],
+.model-site-body[hidden] { display: none; }
+
+.model-site-body { margin: 0 0 8px 12px; }
+
 .model-choice {
   width: 100%;
   padding: 12px 14px;

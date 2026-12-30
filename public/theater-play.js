@@ -2387,6 +2387,7 @@
     loadModelChoices();
   });
 
+  // 换对话模型：收藏折叠 + 按站点加载这个 API 能用的模型
   async function loadModelChoices() {
     const box = $('modelSheetBody');
 
@@ -2416,84 +2417,189 @@
 
       const group = document.createElement('div');
       group.className = 'model-pick';
+      box.appendChild(group);
 
+      const pick = async (row, button) => {
+        button.disabled = true;
+
+        try {
+          const response = await fetch('/api/models/' + row.id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_default: 1, is_image: 0 })
+          });
+
+          if (!response.ok) {
+            throw new Error('切换失败');
+          }
+
+          closeSheets();
+        } catch (error) {
+          button.disabled = false;
+          alert('切换失败：' + error.message);
+        }
+      };
+
+      const choice = (text, on, onclick) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'model-choice' + (on ? ' on' : '');
+        button.textContent = text;
+        button.disabled = on;
+        button.addEventListener('click', () => onclick(button));
+        return button;
+      };
+
+      // 收藏：默认折起来
       const favs = chatRows.filter((row) => row.favorite);
 
       if (favs.length) {
-        const title = document.createElement('div');
-        title.className = 'model-pick-title';
-        title.textContent = '收藏';
-        group.appendChild(title);
-        favs.forEach((row) => group.appendChild(modelChoice(row, current)));
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'model-pick-title model-pick-toggle';
+        toggle.textContent = '收藏（' + favs.length + '）';
+
+        const favBody = document.createElement('div');
+        favBody.className = 'model-pick-body';
+        favBody.hidden = true;
+
+        favs.forEach((row) => {
+          favBody.appendChild(choice(
+            row.name + (row.model ? ' · ' + row.model : ''),
+            Boolean(current && Number(current.id) === Number(row.id)),
+            (button) => pick(row, button)
+          ));
+        });
+
+        toggle.addEventListener('click', () => {
+          favBody.hidden = !favBody.hidden;
+          toggle.classList.toggle('open', !favBody.hidden);
+        });
+
+        group.appendChild(toggle);
+        group.appendChild(favBody);
       }
 
-      const folders = [];
+      // 站点：点开一个站，才去拉这家 API 能用的模型
+      const sites = [];
 
       chatRows.forEach((row) => {
-        const name = String(row.folder || '').trim();
-        if (!name || folders.indexOf(name) >= 0) return;
-        folders.push(name);
+        const url = String(row.base_url || '').trim().replace(/\/+$/, '');
+        let site = sites.filter((item) => item.url === url)[0];
+
+        if (!site) {
+          site = {
+            url,
+            name: String(row.site_name || '').trim() ||
+              url.replace(/^https?:\/\//i, '') || '未命名站点',
+            rows: []
+          };
+          sites.push(site);
+        }
+
+        site.rows.push(row);
       });
 
-      folders.forEach((name) => {
+      if (sites.length) {
         const title = document.createElement('div');
         title.className = 'model-pick-title';
-        title.textContent = name;
+        title.textContent = '其他站点';
         group.appendChild(title);
-
-        chatRows
-          .filter((row) => String(row.folder || '').trim() === name)
-          .forEach((row) => group.appendChild(modelChoice(row, current)));
-      });
-
-      const rest = chatRows.filter((row) => (
-        !row.favorite && !String(row.folder || '').trim()
-      ));
-
-      if (rest.length) {
-        const title = document.createElement('div');
-        title.className = 'model-pick-title';
-        title.textContent = favs.length || folders.length ? '其他' : '全部模型';
-        group.appendChild(title);
-        rest.forEach((row) => group.appendChild(modelChoice(row, current)));
       }
 
-      box.appendChild(group);
+      sites.forEach((site) => {
+        const head = document.createElement('button');
+        head.type = 'button';
+        head.className = 'model-choice model-site';
+        head.textContent = site.name + '（' + site.rows.length + '）';
+
+        const siteBody = document.createElement('div');
+        siteBody.className = 'model-site-body';
+        siteBody.hidden = true;
+
+        head.addEventListener('click', async () => {
+          if (!siteBody.hidden) {
+            siteBody.hidden = true;
+            return;
+          }
+
+          siteBody.hidden = false;
+
+          if (siteBody.dataset.loaded === '1') return;
+
+          siteBody.textContent = '读取中…';
+
+          try {
+            const res = await fetch('/api/sites/catalog', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ model_id: site.rows[0].id })
+            });
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok || !Array.isArray(data.models)) {
+              throw new Error(data.error || '拉不到模型列表');
+            }
+
+            siteBody.innerHTML = '';
+            siteBody.dataset.loaded = '1';
+
+            data.models.forEach((item) => {
+              const modelId = String(item.id || '');
+              if (!modelId) return;
+
+              const saved = site.rows.filter((row) => String(row.model) === modelId)[0];
+
+              if (saved) {
+                siteBody.appendChild(choice(
+                  saved.name + ' · ' + saved.model,
+                  Boolean(current && Number(current.id) === Number(saved.id)),
+                  (button) => pick(saved, button)
+                ));
+                return;
+              }
+
+              siteBody.appendChild(choice(
+                modelId,
+                false,
+                async (button) => {
+                  button.disabled = true;
+
+                  try {
+                    const create = await fetch('/api/models', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        name: modelId,
+                        base_url: site.url,
+                        model: modelId,
+                        site_name: site.name,
+                        is_default: 1,
+                        is_image: 0
+                      })
+                    });
+
+                    if (!create.ok) throw new Error('添加失败');
+
+                    closeSheets();
+                  } catch (error) {
+                    button.disabled = false;
+                    alert('切换失败：' + error.message);
+                  }
+                }
+              ));
+            });
+          } catch (error) {
+            siteBody.textContent = '加载失败：' + error.message;
+          }
+        });
+
+        group.appendChild(head);
+        group.appendChild(siteBody);
+      });
     } catch (error) {
       box.textContent = '读取失败：' + error.message;
     }
-  }
-
-  function modelChoice(row, current) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'model-choice' +
-      (current && Number(current.id) === Number(row.id) ? ' on' : '');
-    button.textContent = row.name + (row.model ? ' · ' + row.model : '');
-    button.dataset.modelId = String(row.id);
-
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-
-      try {
-        const response = await fetch('/api/models/' + row.id, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ is_default: 1, is_image: 0 })
-        });
-
-        if (!response.ok) {
-          throw new Error('切换失败');
-        }
-
-        closeSheets();
-      } catch (error) {
-        button.disabled = false;
-        alert('切换失败：' + error.message);
-      }
-    });
-
-    return button;
   }
 
   $('backBtn').addEventListener('click', () => {

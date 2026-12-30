@@ -289,6 +289,13 @@
 
     .site-count { display: none; }
 
+    .site-balance {
+      color: var(--ink, var(--text, inherit));
+      border-bottom: 1px dashed currentColor;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
     .site-caret {
       grid-area: caret;
       align-self: center;
@@ -298,7 +305,19 @@
 
     .site-body { padding: 0 14px 6px; border-top: 1px solid var(--line); }
 
-    .site-body .model-item { padding: 12px 0; }
+    /* glass.css 会把 .model-item 也套成一块玻璃卡片，嵌在站点卡片里就成了一坨白块；
+       站点里已添加的那些要贴回卡片底色，只留分隔线 */
+    .site-body .model-item {
+      padding: 12px 0;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .site-body .model-item:last-child { border-bottom: 0; }
 
     .pill-name {
       display: block;
@@ -550,19 +569,29 @@
       if (!folderBox) return;
 
       const names = [];
+      const hasUnfolderedFav = rows.some(
+        (row) => row.favorite && !String(row.folder || '').trim()
+      );
 
       rows.forEach((row) => {
         const name = String(row.folder || '').trim();
         if (row.favorite && name && names.indexOf(name) < 0) names.push(name);
       });
 
-      if (!names.length) {
+      if (!names.length && !hasUnfolderedFav) {
         folderBox.innerHTML = '';
         return;
       }
 
+      if (hasUnfolderedFav) names.push('收藏');
+
       folderBox.innerHTML = names.map((name) => {
-        const list = rows.filter((row) => row.favorite && String(row.folder || '').trim() === name);
+        const list = rows.filter((row) => (
+          row.favorite &&
+          (name === '收藏'
+            ? !String(row.folder || '').trim()
+            : String(row.folder || '').trim() === name)
+        ));
 
         return '<div class="folder">' +
           '<div class="folder-name">' + escapeHtml(name) + '</div>' +
@@ -664,11 +693,16 @@
           if (row.is_image) tags.push('生图');
           if (row.favorite) tags.push('收藏');
 
+          const perCallPrice = Number(row.price_per_call) || 0;
+
           return '<div class="model-item">' +
             '<div class="model-top"><div>' +
             '<div class="model-name">' + escapeHtml(row.name) + '</div>' +
             '<div class="model-meta">' + escapeHtml(row.model) +
-            (tags.length ? ' · ' + tags.join(' / ') : '') + '</div>' +
+            (tags.length ? ' · ' + tags.join(' / ') : '') +
+            (row.billing_mode === 'per_call'
+              ? ' · 一次 ¥' + perCallPrice.toFixed(2)
+              : '') + '</div>' +
             '</div></div>' +
             '<div class="item-actions">' +
             '<button class="ghost" type="button" data-use="' + row.id + '">调用</button>' +
@@ -681,6 +715,9 @@
             '<button class="ghost' + (row.is_image ? ' on' : '') + '" type="button"' +
             ' data-image="' + row.id + '" data-on="' + (row.is_image ? 1 : 0) + '">生图</button>' +
             '<button class="ghost" type="button" data-rename="' + row.id + '">改名</button>' +
+            '<button class="ghost" type="button" data-billing="' + row.id + '"' +
+            ' data-billingmode="' + escapeHtml(row.billing_mode || 'token') + '"' +
+            ' data-percall="' + perCallPrice + '">计费</button>' +
             '<button class="ghost" type="button" data-folder="' + row.id + '">文件夹</button>' +
             (row.has_key ? '' : '<button class="ghost key" type="button" data-key="' + row.id + '">补填 Key</button>') +
             '<button class="ghost" type="button" data-delete="' + row.id + '">删除</button>' +
@@ -703,7 +740,9 @@
           '<div class="site-row">' +
           '<button class="site-head" type="button" data-site="' + escapeHtml(site.url) + '">' +
           '<span class="site-name">' + escapeHtml(site.name || site.rows[0].name) + '</span>' +
-          '<span class="site-url">' + escapeHtml(site.url) + '</span>' +
+          '<span class="site-url">' + escapeHtml(site.url) +
+          ' · <span class="site-balance" data-balance="' + escapeHtml(site.url) + '">余额</span>' +
+          '</span>' +
           '<span class="site-count">' + site.rows.length + ' 个模型</span>' +
           '<span class="site-caret">' + (open ? '⌄' : '›') + '</span>' +
           '</button>' +
@@ -716,6 +755,26 @@
             : '') +
           '</div>';
       }).join('');
+
+      fillSiteBalances();
+    }
+
+    // 站点行上的余额：先显示上次存的；点一下才去 live 查
+    function fillSiteBalances() {
+      document.querySelectorAll('.site-balance').forEach((node) => {
+        const url = node.dataset.balance;
+        if (!url) return;
+
+        fetch('/api/sites/balance?base_url=' + encodeURIComponent(url), {
+          credentials: 'same-origin'
+        })
+          .then((response) => response.json().then((data) => ({ response, data })))
+          .then(({ response, data }) => {
+            if (!response.ok || !data || data.balance === null || data.balance === undefined) return;
+            node.textContent = '余额 ¥' + Number(data.balance).toFixed(2);
+          })
+          .catch(() => {});
+      });
     }
 
     function escapeHtml(text) {
@@ -931,6 +990,8 @@
       const favId = event.target.dataset.fav;
       const folderId = event.target.dataset.folder;
       const renameId = event.target.dataset.rename;
+      const billingId = event.target.dataset.billing;
+      const balanceUrl = event.target.dataset.balance;
       const siteId = event.target.dataset.site;
       const siteNameId = event.target.dataset.sitename;
       const catalogId = event.target.dataset.catid;
@@ -1024,6 +1085,79 @@
           await loadModels();
         } catch (error) {
           setStatus('收藏失败：' + error.message);
+        }
+        return;
+      }
+
+      // 计费方式：填数字 = 按次计费（每次这么多钱），填 token = 按 token 计费
+      if (billingId) {
+        const mode = event.target.dataset.billingmode || 'token';
+        const price = event.target.dataset.percall || '0';
+        const hint = mode === 'per_call'
+          ? '现在按次计费，一次 ¥' + Number(price).toFixed(2) + '。\n改成什么？填数字 = 每次多少元；填 token = 改回按 token 计费。'
+          : '现在按 token 计费。\n改成按次计费就填一次多少钱（元，比如 0.02）；填 0 就是改回按 token。';
+        const answer = prompt(hint, mode === 'per_call' ? price : '');
+        if (answer === null) return;
+
+        const text = answer.trim();
+        const nextMode = /^token$/i.test(text) || text === '0' || text === '' ? 'token' : 'per_call';
+        const nextPrice = nextMode === 'per_call' ? Math.max(0, Number(text) || 0) : 0;
+
+        if (nextMode === 'per_call' && !(nextPrice > 0)) {
+          setStatus('按次要填一个大于 0 的金额。');
+          return;
+        }
+
+        try {
+          await api('/api/models/' + billingId, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ billing_mode: nextMode, price_per_call: nextPrice })
+          });
+          setStatus(nextMode === 'per_call'
+            ? '已改成按次计费，一次 ¥' + nextPrice.toFixed(2) + '。'
+            : '已改回按 token 计费。');
+          await loadModels();
+        } catch (error) {
+          setStatus('改计费失败：' + error.message);
+        }
+        return;
+      }
+
+      // 站点余额：官站能自己查；中转站查不到就让她手动填一个数
+      if (balanceUrl) {
+        try {
+          const data = await api('/api/sites/balance?base_url=' + encodeURIComponent(balanceUrl) + '&live=1');
+
+          if (data.live) {
+            setStatus('余额 ¥' + Number(data.balance).toFixed(2) + '（刚查的）。');
+            event.target.textContent = '余额 ¥' + Number(data.balance).toFixed(2);
+            return;
+          }
+
+          if (data.auto && data.live_error) {
+            setStatus('查余额没成功：' + data.live_error);
+          }
+
+          const shown = data.balance === null ? '' : String(data.balance);
+          const answer = prompt('这个站点还剩多少钱？（元，手动填）', shown);
+          if (answer === null) return;
+
+          const value = Number(answer.trim());
+          if (!Number.isFinite(value) || value < 0) {
+            setStatus('余额要填一个不小于 0 的数字。');
+            return;
+          }
+
+          await api('/api/sites/balance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ base_url: balanceUrl, balance: value })
+          });
+          setStatus('余额记下了：¥' + value.toFixed(2) + '。');
+          event.target.textContent = '余额 ¥' + value.toFixed(2);
+        } catch (error) {
+          setStatus('余额没读出来：' + error.message);
         }
         return;
       }

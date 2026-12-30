@@ -406,12 +406,36 @@
       .catch(function () {});
   }
 
-  function start() {
-    // 先用上次记下的背景铺上，避免接口回来之前闪一下默认底色
+  // 身子一出现就先按上次记下的背景把 class 和背景图铺上——
+  // 不能等 DOMContentLoaded：新页面第一帧会先按没有 app-bg-on 的老样式画出来，
+  // 就那一下闪成「以前的样式」。用 mutation observer 抢在渲染前贴上。
+  function applyCachedBg() {
     try {
       var cached = JSON.parse(localStorage.getItem('nocturne-bg-cache') || 'null');
       if (cached && cached.bg) apply(cached.bg, Number(cached.dim) || 0);
     } catch (e) {}
+  }
+
+  function earlyApply() {
+    if (document.body) {
+      applyCachedBg();
+      return;
+    }
+
+    var observer = new MutationObserver(function () {
+      if (document.body) {
+        observer.disconnect();
+        applyCachedBg();
+      }
+    });
+
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  earlyApply();
+
+  function start() {
+    applyCachedBg();
     load();
     bindControls();
   }

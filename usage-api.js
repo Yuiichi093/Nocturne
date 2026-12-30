@@ -51,6 +51,20 @@ module.exports = function (app, db) {
     return Number(yuan.toFixed(4));
   }
 
+  // 一条账的钱：按次计费的行记了 cost_yuan，直接用；其他的按 token 算
+  function rowCost(row, price) {
+    if (row && row.cost_yuan !== null && row.cost_yuan !== undefined && row.cost_yuan !== '') {
+      return Number(row.cost_yuan) || 0;
+    }
+
+    return costOf(
+      price,
+      Number(row && row.input_tokens) || 0,
+      Number(row && row.output_tokens) || 0,
+      Number(row && row.cache_hit_tokens) || 0
+    );
+  }
+
   // 本地自然日：今天是本地 00:00 起，7 天/30 天往前推
   function localDayStartSql(days) {
     const offset = '-' + Math.max(0, days - 1) + ' days';
@@ -82,82 +96,90 @@ module.exports = function (app, db) {
     const price = readPrice();
     const start = localDayStartSql(days);
 
-    const rowOf = (item) => ({
-      calls: Number(item.calls) || 0,
-      input_tokens: Number(item.input_tokens) || 0,
-      output_tokens: Number(item.output_tokens) || 0,
-      total_tokens: Number(item.total_tokens) || 0,
-      cache_hit_tokens: Number(item.cache_hit_tokens) || 0
-    });
-
-    const totalRow = rowOf(db.prepare(`
-      SELECT
-        COUNT(*) AS calls,
-        COALESCE(SUM(input_tokens), 0) AS input_tokens,
-        COALESCE(SUM(output_tokens), 0) AS output_tokens,
-        COALESCE(SUM(total_tokens), 0) AS total_tokens,
-        COALESCE(SUM(cache_hit_tokens), 0) AS cache_hit_tokens
+    // 逐行算钱：按次计费的行带有 cost_yuan，token 计费的行按上面单价估。
+    // 明细量很小（一个人一个月的调用量），直接全读出来按天/按来源聚合最准。
+    const rows = db.prepare(`
+      SELECT id, created_at, source, model, input_tokens, output_tokens,
+             cache_hit_tokens, total_tokens, cost_yuan
       FROM usage_logs
       WHERE created_at >= ?
-    `).get(start));
+      ORDER BY id ASC
+    `).all(start);
 
-    const bySource = db.prepare(`
-      SELECT
+    const bucket = () => ({
+      calls: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      total_tokens: 0,
+      cache_hit_tokens: 0,
+      cost_yuan: 0
+    });
+
+    const total = bucket();
+    const bySourceMap = new Map();
+    const byDayMap = new Map();
+
+    for (const row of rows) {
+      const cost = rowCost(row, price);
+
+      const add = (target) => {
+        target.calls += 1;
+        target.input_tokens += Number(row.input_tokens) || 0;
+        target.output_tokens += Number(row.output_tokens) || 0;
+        target.total_tokens += Number(row.total_tokens) || 0;
+        target.cache_hit_tokens += Number(row.cache_hit_tokens) || 0;
+        target.cost_yuan += cost;
+      };
+
+      add(total);
+
+      const source = String(row.source || 'chat');
+      if (!bySourceMap.has(source)) bySourceMap.set(source, bucket());
+      add(bySourceMap.get(source));
+
+      const day = String(row.created_at || '').slice(0, 10);
+      if (!byDayMap.has(day)) byDayMap.set(day, bucket());
+      add(byDayMap.get(day));
+    }
+
+    const roundCost = (target) => {
+      target.cost_yuan = Number((Number(target.cost_yuan) || 0).toFixed(4));
+      return target;
+    };
+
+    const bySource = Array.from(bySourceMap.entries())
+      .map(([source, v]) => roundCost({
         source,
-        COUNT(*) AS calls,
-        COALESCE(SUM(input_tokens), 0) AS input_tokens,
-        COALESCE(SUM(output_tokens), 0) AS output_tokens,
-        COALESCE(SUM(total_tokens), 0) AS total_tokens,
-        COALESCE(SUM(cache_hit_tokens), 0) AS cache_hit_tokens
-      FROM usage_logs
-      WHERE created_at >= ?
-      GROUP BY source
-      ORDER BY input_tokens DESC
-    `).all(start).map((item) => {
-      const base = rowOf(item);
+        calls: v.calls,
+        input_tokens: v.input_tokens,
+        output_tokens: v.output_tokens,
+        total_tokens: v.total_tokens,
+        cost_yuan: v.cost_yuan
+      }))
+      .sort((a, b) => b.input_tokens - a.input_tokens);
 
-      return {
-        source: String(item.source || 'chat'),
-        calls: base.calls,
-        input_tokens: base.input_tokens,
-        output_tokens: base.output_tokens,
-        total_tokens: base.total_tokens,
-        cost_yuan: costOf(price, base.input_tokens, base.output_tokens, base.cache_hit_tokens)
-      };
-    });
-
-    const byDay = db.prepare(`
-      SELECT
-        substr(created_at, 1, 10) AS day,
-        COUNT(*) AS calls,
-        COALESCE(SUM(input_tokens), 0) AS input_tokens,
-        COALESCE(SUM(output_tokens), 0) AS output_tokens,
-        COALESCE(SUM(cache_hit_tokens), 0) AS cache_hit_tokens
-      FROM usage_logs
-      WHERE created_at >= ?
-      GROUP BY day
-      ORDER BY day ASC
-    `).all(start).map((item) => {
-      const base = rowOf(item);
-
-      return {
-        day: String(item.day || ''),
-        calls: base.calls,
-        input_tokens: base.input_tokens,
-        output_tokens: base.output_tokens,
-        cost_yuan: costOf(price, base.input_tokens, base.output_tokens, base.cache_hit_tokens)
-      };
-    });
+    const byDay = Array.from(byDayMap.entries())
+      .map(([day, v]) => roundCost({
+        day,
+        calls: v.calls,
+        input_tokens: v.input_tokens,
+        output_tokens: v.output_tokens,
+        total_tokens: v.total_tokens,
+        cost_yuan: v.cost_yuan
+      }))
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 
     res.json({
       ok: true,
       days,
-      total: {
-        ...totalRow,
-        cost_yuan: costOf(
-          price, totalRow.input_tokens, totalRow.output_tokens, totalRow.cache_hit_tokens
-        )
-      },
+      total: roundCost({
+        calls: total.calls,
+        input_tokens: total.input_tokens,
+        output_tokens: total.output_tokens,
+        total_tokens: total.total_tokens,
+        cache_hit_tokens: total.cache_hit_tokens,
+        cost_yuan: total.cost_yuan
+      }),
       by_source: bySource,
       by_day: byDay,
       price
@@ -172,7 +194,7 @@ module.exports = function (app, db) {
       SELECT
         id, created_at, source, model,
         input_tokens, output_tokens, cache_hit_tokens, total_tokens,
-        character_id, character_name
+        character_id, character_name, cost_yuan
       FROM usage_logs
       ORDER BY id DESC
       LIMIT ?
@@ -191,12 +213,7 @@ module.exports = function (app, db) {
         total_tokens: Number(row.total_tokens) || 0,
         character_id: Number(row.character_id) || 0,
         character_name: String(row.character_name || ''),
-        cost_yuan: costOf(
-          price,
-          Number(row.input_tokens) || 0,
-          Number(row.output_tokens) || 0,
-          Number(row.cache_hit_tokens) || 0
-        )
+        cost_yuan: rowCost(row, price)
       }))
     });
   });

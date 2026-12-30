@@ -218,18 +218,23 @@ function pickTokens(usage, keys) {
  */
 function recordUsage(payload, data, options) {
   try {
-    const usage = data && data.usage;
-
-    if (!usage || typeof usage !== 'object') return false;
-
     const opts = options || {};
-    const inputTokens = pickTokens(usage, ['prompt_tokens', 'input_tokens']);
-    const outputTokens = pickTokens(usage, ['completion_tokens', 'output_tokens']);
-    const cacheHitTokens =
-      pickTokens(usage, ['prompt_cache_hit_tokens', 'cache_read_input_tokens']) ||
-      pickTokens(usage.prompt_tokens_details, ['cached_tokens']);
+    const modelRow = opts.modelRow || null;
+    const usage = data && data.usage;
+    const perCall = modelRow && String(modelRow.billing_mode || '') === 'per_call';
+    const hasUsage = usage && typeof usage === 'object';
+
+    // 按次计费的站常不给 usage，那一行也得记：按次的钱不靠 token 算
+    if (!hasUsage && !perCall) return false;
+
+    const inputTokens = hasUsage ? pickTokens(usage, ['prompt_tokens', 'input_tokens']) : 0;
+    const outputTokens = hasUsage ? pickTokens(usage, ['completion_tokens', 'output_tokens']) : 0;
+    const cacheHitTokens = hasUsage
+      ? (pickTokens(usage, ['prompt_cache_hit_tokens', 'cache_read_input_tokens']) ||
+          pickTokens(usage.prompt_tokens_details, ['cached_tokens']))
+      : 0;
     const totalTokens =
-      pickTokens(usage, ['total_tokens']) || inputTokens + outputTokens;
+      (hasUsage ? pickTokens(usage, ['total_tokens']) : 0) || inputTokens + outputTokens;
 
     const character = opts.character || {};
     const characterId =
@@ -238,12 +243,17 @@ function recordUsage(payload, data, options) {
       character.name || (payload && payload.character_name) || ''
     ).slice(0, 60);
 
+    // 按次计费：一次就记 price_per_call 元；按 token 计费的 cost_yuan 留空，
+    // 汇总时再按 app_settings 里的单价算（老数据也照样能算）
+    const cost = perCall ? Number(modelRow.price_per_call) || 0 : null;
+
     // created_at 存本地时间：汇总按本地自然日切，和单条明细显示一致
     db.prepare(`
       INSERT INTO usage_logs
         (created_at, source, model, input_tokens, output_tokens,
-         cache_hit_tokens, total_tokens, character_id, character_name)
-      VALUES (datetime('now','localtime'), ?, ?, ?, ?, ?, ?, ?, ?)
+         cache_hit_tokens, total_tokens, character_id, character_name,
+         model_profile_id, cost_yuan)
+      VALUES (datetime('now','localtime'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       String(opts.usageSource || 'chat'),
       String((payload && payload.model) || ''),
@@ -252,7 +262,9 @@ function recordUsage(payload, data, options) {
       cacheHitTokens,
       totalTokens,
       characterId,
-      characterName
+      characterName,
+      Number(modelRow && modelRow.id) || 0,
+      cost
     );
 
     return true;
@@ -363,7 +375,7 @@ async function requestChat(modelRow, payload, options) {
       }
 
       // 成功拿到正文才记账：失败/重试中的空回复不占账本
-      recordUsage(payload, data, options);
+      recordUsage(payload, data, { ...opts, modelRow });
 
       return { data, text, content, choice, started };
     }

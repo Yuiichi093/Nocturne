@@ -264,6 +264,8 @@ app.get('/api/models', (req, res) => {
       favorite,
       folder,
       site_name,
+      billing_mode,
+      price_per_call,
       created_at,
       CASE WHEN api_key <> '' THEN 1 ELSE 0 END AS has_key
     FROM model_profiles
@@ -323,8 +325,9 @@ app.post('/api/models', (req, res) => {
   const result = db.prepare(`
     INSERT INTO model_profiles
       (name, protocol, base_url, api_key, model, extra_headers,
-       temperature, max_tokens, stream, is_default, is_vision, is_image)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       temperature, max_tokens, stream, is_default, is_vision, is_image,
+       billing_mode, price_per_call)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     name,
     'openai',
@@ -337,7 +340,9 @@ app.post('/api/models', (req, res) => {
     body.stream ? 1 : 0,
     body.is_default ? 1 : 0,
     body.is_vision ? 1 : 0,
-    body.is_image ? 1 : 0
+    body.is_image ? 1 : 0,
+    cleanText(body.billing_mode) === 'per_call' ? 'per_call' : 'token',
+    Math.max(0, Number(body.price_per_call) || 0)
   );
 
   const id = Number(result.lastInsertRowid);
@@ -392,6 +397,20 @@ app.put('/api/models/:id', (req, res) => {
   if (body.favorite !== undefined) {
     db.prepare('UPDATE model_profiles SET favorite = ? WHERE id = ?')
       .run(body.favorite ? 1 : 0, row.id);
+  }
+
+  // 计费方式：token=按用量（DeepSeek 官站这种），per_call=按次（第三方站）
+  if (body.billing_mode !== undefined) {
+    const mode = cleanText(body.billing_mode) === 'per_call' ? 'per_call' : 'token';
+    db.prepare('UPDATE model_profiles SET billing_mode = ? WHERE id = ?')
+      .run(mode, row.id);
+  }
+
+  // 按次计费的单价（元/次），填 0 就相当于不算钱
+  if (body.price_per_call !== undefined) {
+    const price = Number(body.price_per_call);
+    db.prepare('UPDATE model_profiles SET price_per_call = ? WHERE id = ?')
+      .run(Number.isFinite(price) && price >= 0 ? price : 0, row.id);
   }
 
   if (body.folder !== undefined) {
@@ -783,6 +802,143 @@ app.post('/api/sites/catalog', async (req, res) => {
   }
 
   return res.status(400).json({ error: modelHint(lastError || '拉不到模型列表') });
+});
+
+// 站点余额：DeepSeek 官站有 /user/balance 能直接查，其他中转站多数查不到，
+// 就让她手动填一个数（存 site_balances，一个 base_url 一条）。
+function siteRoot(baseUrl) {
+  const clean = String(baseUrl || '').trim().replace(/\/+$/, '');
+  return clean.replace(/\/v\d+$/i, '');
+}
+
+async function askDeepseekBalance(baseUrl, apiKey) {
+  const root = siteRoot(baseUrl);
+  const res = await fetch(root + '/user/balance', {
+    headers: { Authorization: 'Bearer ' + apiKey }
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  const infos = Array.isArray(data && data.balance_infos) ? data.balance_infos : [];
+  const first = infos[0] || {};
+  const total = Number(first.total_balance);
+  if (!Number.isFinite(total)) throw new Error('返回里没有余额');
+  return {
+    balance: total,
+    currency: String(first.currency || 'CNY'),
+    available: data.is_available !== false
+  };
+}
+
+// 中转站常见 OpenAI 计费接口；能读就读，读不到静默失败
+async function askOpenaiBalance(baseUrl, apiKey) {
+  const root = siteRoot(baseUrl);
+  const res = await fetch(root + '/v1/dashboard/billing/subscription', {
+    headers: { Authorization: 'Bearer ' + apiKey }
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  const total = Number(data && (data.hard_limit_usd || data.hard_limit));
+  if (!Number.isFinite(total)) throw new Error('返回里没有余额');
+  return { balance: total, currency: 'USD', available: true };
+}
+
+app.get('/api/sites/balance', async (req, res) => {
+  const baseUrl = cleanText((req.query || {}).base_url).replace(/\/+$/, '');
+
+  if (!baseUrl) {
+    return res.status(400).json({ error: '缺少 base_url' });
+  }
+
+  const saved = db.prepare(`
+    SELECT balance, currency, note, source, updated_at
+    FROM site_balances
+    WHERE RTRIM(base_url, '/') = ?
+  `).get(baseUrl);
+
+  // 只有官站能自动查；其它站用上次手动填的数
+  const row = db.prepare(`
+    SELECT api_key FROM model_profiles
+    WHERE RTRIM(base_url, '/') = ? AND api_key <> ''
+    ORDER BY id DESC LIMIT 1
+  `).get(baseUrl);
+
+  const apiKey = row ? cleanText(row.api_key) : '';
+  const isDeepseek = /(^|\.)deepseek\.com$/i.test(
+    siteRoot(baseUrl).replace(/^https?:\/\//i, '').split('/')[0]
+  );
+
+  let live = null;
+  let liveError = '';
+  const wantLive = String((req.query || {}).live || '') === '1';
+
+  // 页面刚打开时只读上次存的数，别每刷一次就真去打官站接口；点「余额」才 live 查
+  if (isDeepseek && apiKey && wantLive) {
+    try {
+      const data = await askDeepseekBalance(baseUrl, apiKey);
+      live = data;
+
+      db.prepare(`
+        INSERT INTO site_balances (base_url, balance, currency, note, source, updated_at)
+        VALUES (?, ?, ?, '', 'auto', datetime('now','localtime'))
+        ON CONFLICT(base_url) DO UPDATE SET
+          balance = excluded.balance,
+          currency = excluded.currency,
+          source = 'auto',
+          updated_at = excluded.updated_at
+      `).run(baseUrl, data.balance, data.currency);
+    } catch (e) {
+      liveError = String((e && e.message) || e).slice(0, 120);
+    }
+  }
+
+  const fresh = db.prepare(`
+    SELECT balance, currency, note, source, updated_at
+    FROM site_balances
+    WHERE RTRIM(base_url, '/') = ?
+  `).get(baseUrl);
+
+  res.json({
+    ok: true,
+    base_url: baseUrl,
+    auto: isDeepseek,
+    live: live,
+    live_error: liveError,
+    balance: fresh ? Number(fresh.balance) || 0 : null,
+    currency: fresh ? String(fresh.currency || 'CNY') : 'CNY',
+    source: fresh ? String(fresh.source || '') : '',
+    updated_at: fresh ? String(fresh.updated_at || '') : ''
+  });
+});
+
+app.post('/api/sites/balance', (req, res) => {
+  const body = req.body || {};
+  const baseUrl = cleanText(body.base_url).replace(/\/+$/, '');
+  if (!baseUrl) {
+    return res.status(400).json({ error: '缺少 base_url' });
+  }
+
+  const balance = Number(body.balance);
+  if (!Number.isFinite(balance) || balance < 0) {
+    return res.status(400).json({ error: '余额要填一个不小于 0 的数字' });
+  }
+
+  db.prepare(`
+    INSERT INTO site_balances (base_url, balance, currency, note, source, updated_at)
+    VALUES (?, ?, ?, ?, 'manual', datetime('now','localtime'))
+    ON CONFLICT(base_url) DO UPDATE SET
+      balance = excluded.balance,
+      currency = excluded.currency,
+      note = excluded.note,
+      source = 'manual',
+      updated_at = excluded.updated_at
+  `).run(
+    baseUrl,
+    balance,
+    cleanText(body.currency) || 'CNY',
+    cleanText(body.note).slice(0, 80)
+  );
+
+  res.json({ ok: true });
 });
 
 app.get('/api/personas', (req, res) => {
