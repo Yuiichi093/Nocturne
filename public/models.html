@@ -243,19 +243,63 @@
       font-size: calc(11px * var(--font-scale, 1));
     }
 
-    .folders { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .folders { margin-top: 12px; }
+
+    .fav-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 2px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: calc(12px * var(--font-scale, 1));
+      letter-spacing: 0.04em;
+      text-align: left;
+    }
+
+    .fav-caret { transition: transform 0.15s ease; }
+
+    .fav-toggle.open .fav-caret { transform: rotate(90deg); }
+
+    .fav-body { display: grid; gap: 10px; margin-top: 8px; }
+
+    .fav-body[hidden] { display: none; }
 
     .folder {
-      flex: 0 0 auto;
-      padding: 8px 10px;
+      padding: 10px;
       border: 1px dashed var(--line);
       border-radius: 14px;
       display: grid;
-      gap: 6px;
+      gap: 8px;
       max-width: 100%;
     }
 
-    .folder > .pill.small { width: auto; }
+    .folder-name {
+      color: var(--muted);
+      font-size: calc(11px * var(--font-scale, 1));
+    }
+
+    .folder-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .fav-pill {
+      width: auto;
+      max-width: 100%;
+      padding: 6px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: calc(11px * var(--font-scale, 1));
+      line-height: 1.4;
+      text-align: left;
+      white-space: normal;
+      word-break: break-word;
+    }
 
     .site-list { display: grid; gap: 10px; }
 
@@ -563,6 +607,8 @@
     }
 
     // 收藏夹：她自己起的名字（生图 / 看图 / 官逆），横着铺，一眼能点
+    let favOpen = false;
+
     function renderFavFolders(rows) {
       const folderBox = $('favFolders');
 
@@ -585,22 +631,46 @@
 
       if (hasUnfolderedFav) names.push('收藏');
 
-      folderBox.innerHTML = names.map((name) => {
-        const list = rows.filter((row) => (
-          row.favorite &&
-          (name === '收藏'
-            ? !String(row.folder || '').trim()
-            : String(row.folder || '').trim() === name)
-        ));
+      const total = rows.filter((row) => row.favorite).length;
 
-        return '<div class="folder">' +
-          '<div class="folder-name">' + escapeHtml(name) + '</div>' +
-          list.map((row) => (
-            '<button class="pill small" type="button" data-use="' + row.id + '">' +
-            escapeHtml(row.model || row.name) + '</button>'
-          )).join('') +
-          '</div>';
-      }).join('');
+      folderBox.innerHTML =
+        '<button class="fav-toggle" type="button" id="favToggle">' +
+          '<span>收藏（' + total + '）</span>' +
+          '<span class="fav-caret">▸</span>' +
+        '</button>' +
+        '<div class="fav-body" id="favBody"' + (favOpen ? '' : ' hidden') + '>' +
+        names.map((name) => {
+          const list = rows.filter((row) => (
+            row.favorite &&
+            (name === '收藏'
+              ? !String(row.folder || '').trim()
+              : String(row.folder || '').trim() === name)
+          ));
+
+          return '<div class="folder">' +
+            '<div class="folder-name">' + escapeHtml(name) + '</div>' +
+            '<div class="folder-pills">' +
+            list.map((row) => (
+              '<button class="fav-pill" type="button" data-use="' + row.id + '">' +
+              escapeHtml(row.model || row.name) + '</button>'
+            )).join('') +
+            '</div>' +
+            '</div>';
+        }).join('') +
+        '</div>';
+
+      const toggle = folderBox.querySelector('.fav-toggle');
+      const body = folderBox.querySelector('.fav-body');
+
+      if (toggle && body) {
+        toggle.classList.toggle('open', favOpen);
+
+        toggle.addEventListener('click', () => {
+          favOpen = !favOpen;
+          body.hidden = !favOpen;
+          toggle.classList.toggle('open', favOpen);
+        });
+      }
     }
 
     // 这家站点上 Key 能用的全部模型，跟已经添加过的分开标出来
@@ -977,6 +1047,26 @@
 
       $('model').value = id;
       setStatus('已填入模型名：' + id + '，记得点「保存配置」。');
+    });
+
+    // 收藏里的小胶囊：点一下就把那个模型切成对话模型
+    $('favFolders').addEventListener('click', async (event) => {
+      const useId = event.target.dataset.use;
+
+      if (!useId) return;
+
+      try {
+        setStatus('切换中...');
+        await api('/api/models/' + useId, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_default: 1, is_image: 0 })
+        });
+        setStatus('已切换对话模型。聊天和剧场都用它。');
+        await loadModels();
+      } catch (error) {
+        setStatus('切换失败：' + error.message);
+      }
     });
 
     $('siteList').addEventListener('click', async (event) => {
