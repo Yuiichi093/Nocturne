@@ -1584,11 +1584,16 @@ module.exports = function (app, db) {
       return res.status(400).json({ error: '还没有配置模型 API' });
     }
 
+    // 先把她的行动写进库；万一后面模型挂了，错误分支里会把它删掉，
+    // 免得「再次生成」时同一句话出现两遍。
+    let pendingUserId = 0;
+
     if (action) {
-      db.prepare(`
+      const insertedAction = db.prepare(`
         INSERT INTO theater_messages (session_id, role, content)
         VALUES (?, 'user', ?)
       `).run(session.id, action);
+      pendingUserId = Number(insertedAction.lastInsertRowid) || 0;
     }
 
     const castIds = safeJsonParse(script.cast_ids, []);
@@ -1844,6 +1849,12 @@ module.exports = function (app, db) {
 
       const parsed = parseTheaterJson(rawReply);
 
+      // 正文是空的就当这次没生成成功：别把一条空旁白写进剧情，
+      // 前端也才能撤掉那句话、给出「再次生成」。
+      if (!String(parsed.narration || '').trim()) {
+        throw new Error('模型没有返回剧情内容');
+      }
+
       let finalOptions = Array.isArray(parsed.options)
         ? parsed.options
         : [];
@@ -1980,6 +1991,13 @@ module.exports = function (app, db) {
         options: optionsRow
       });
     } catch (error) {
+      // 模型没接上：把刚才那条没被回复的行动删掉，前端重试时再重新写入
+      if (pendingUserId) {
+        try {
+          db.prepare('DELETE FROM theater_messages WHERE id = ?').run(pendingUserId);
+        } catch (cleanupError) {}
+      }
+
       // requestChat 已经把人话写进 message 了，这里原样带出去
       res.status(error.status || 500).json({
         error: error.name === 'AbortError' ? '剧场生成超时' : error.message

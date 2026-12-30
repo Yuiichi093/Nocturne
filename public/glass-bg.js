@@ -2,11 +2,39 @@
 // 设置存在 /api/settings/ui 的 app_bg / app_bg_dim 里。
 // 图直接写在 body 的内联 style 里，不走 CSS 变量的层叠，省得被别的规则盖掉。
 (function () {
+  // 把背景先铺到 <html> 上：body 还没解析出来时页面也有图，
+  // 而且 html.app-bg-on 的毛玻璃规则从第一帧就生效，不会再闪一帧老样式。
+  function applyRoot(bg, dim) {
+    var root = document.documentElement;
+    if (!root) return;
+
+    if (bg) {
+      root.style.setProperty(
+        'background-image',
+        'linear-gradient(rgba(0,0,0,' + (dim / 100) + '), rgba(0,0,0,' + (dim / 100) + ')), url("' + bg + '")'
+      );
+      root.style.setProperty('background-size', 'cover');
+      root.style.setProperty('background-position', 'center');
+      root.style.setProperty('background-repeat', 'no-repeat');
+      root.style.setProperty('background-attachment', 'fixed');
+      root.classList.add('app-bg-on');
+    } else {
+      root.style.removeProperty('background-image');
+      root.style.removeProperty('background-size');
+      root.style.removeProperty('background-position');
+      root.style.removeProperty('background-repeat');
+      root.style.removeProperty('background-attachment');
+      root.classList.remove('app-bg-on');
+    }
+  }
+
   function apply(bg, dim) {
     var body = document.body;
-    var root = document.documentElement;
 
-    if (!body) return;
+    if (!body) {
+      applyRoot(bg, dim);
+      return;
+    }
 
     if (bg) {
       body.style.setProperty(
@@ -18,8 +46,6 @@
       body.style.setProperty('background-repeat', 'no-repeat, no-repeat');
       body.style.setProperty('background-attachment', 'fixed, fixed');
       body.classList.add('app-bg-on');
-      root.style.setProperty('background', 'transparent');
-      root.classList.add('app-bg-on');
     } else {
       body.style.removeProperty('background-image');
       body.style.removeProperty('background-size');
@@ -27,9 +53,9 @@
       body.style.removeProperty('background-repeat');
       body.style.removeProperty('background-attachment');
       body.classList.remove('app-bg-on');
-      root.style.removeProperty('background');
-      root.classList.remove('app-bg-on');
     }
+
+    applyRoot(bg, dim);
   }
 
   // 全站字体：中文和英文要分开说，不然中文全是默认黑体。
@@ -416,11 +442,12 @@
     } catch (e) {}
   }
 
+  // 不等 body：head 里一执行就先铺到 html 上，第一帧就带图、带毛玻璃规则；
+  // body 出现后再补一次内联背景。
   function earlyApply() {
-    if (document.body) {
-      applyCachedBg();
-      return;
-    }
+    applyCachedBg();
+
+    if (document.body) return;
 
     var observer = new MutationObserver(function () {
       if (document.body) {

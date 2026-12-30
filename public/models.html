@@ -390,7 +390,8 @@
       min-width: 0;
     }
 
-    .site-rename {
+    .site-rename,
+    .site-balance-btn {
       flex: 0 0 auto;
       align-self: center;
       margin-right: 10px;
@@ -400,6 +401,37 @@
       background: transparent;
       color: var(--muted);
       font-size: calc(11px * var(--font-scale, 1));
+    }
+
+    .site-local-tag {
+      flex: 0 0 auto;
+      align-self: center;
+      margin-right: 10px;
+      padding: 6px 10px;
+      border: 1px dashed var(--line);
+      border-radius: 11px;
+      color: var(--muted);
+      font-size: calc(11px * var(--font-scale, 1));
+    }
+
+    .site-group-title {
+      margin: 18px 0 2px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: calc(11px * var(--font-scale, 1));
+      letter-spacing: .12em;
+    }
+
+    .site-body-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .site-body-head .site-rename {
+      margin: 12px 0 0;
     }
     .site-all {
       margin: 10px 0 4px;
@@ -925,7 +957,7 @@
         let site = sites.filter((item) => item.url === url)[0];
 
         if (!site) {
-          site = { url: url, rows: [], name: '' };
+          site = { url: url, rows: [], name: '', isLocal: isLocalUrl(url) };
           sites.push(site);
         }
 
@@ -936,7 +968,7 @@
         }
       });
 
-      box.innerHTML = sites.map((site) => {
+      function siteHtml(site) {
         const open = openSites[site.url] === true;
 
         const items = site.rows.map((row) => {
@@ -989,32 +1021,62 @@
             '</div>'
           : '';
 
+        // 右侧原来是「改名」，现在放余额；本地部署没有余额，改成一个「本地」小标签
+        const side = site.isLocal
+          ? '<span class="site-local-tag">本地</span>'
+          : '<button class="site-balance-btn" type="button" data-balance="' +
+            escapeHtml(site.url) + '">余额</button>';
+
         return '<div class="site' + (open ? ' open' : '') + '">' +
           '<div class="site-row">' +
           '<button class="site-head" type="button" data-site="' + escapeHtml(site.url) + '">' +
           '<span class="site-name">' + escapeHtml(site.name || site.rows[0].name) + '</span>' +
-          '<span class="site-url">' + escapeHtml(site.url) +
-          ' · <span class="site-balance" data-balance="' + escapeHtml(site.url) + '">余额</span>' +
-          '</span>' +
+          '<span class="site-url">' + escapeHtml(site.url) + '</span>' +
           '<span class="site-count">' + site.rows.length + ' 个模型</span>' +
           '<span class="site-caret">' + (open ? '⌄' : '›') + '</span>' +
           '</button>' +
-          '<button class="site-rename" type="button" data-sitename="' + escapeHtml(site.url) + '">改名</button>' +
+          side +
           '</div>' +
           (open
             ? '<div class="site-body">' + catalog +
-              '<div class="site-added">已添加的（' + site.rows.length + '）</div>' +
+              '<div class="site-body-head">' +
+              '<span class="site-added">已添加的（' + site.rows.length + '）</span>' +
+              '<button class="site-rename" type="button" data-sitename="' +
+              escapeHtml(site.url) + '">改名</button>' +
+              '</div>' +
               items + '</div>'
             : '') +
           '</div>';
-      }).join('');
+      }
+
+      const remoteSites = sites.filter((site) => !site.isLocal);
+      const localSites = sites.filter((site) => site.isLocal);
+
+      box.innerHTML = remoteSites.map(siteHtml).join('') +
+        (localSites.length
+          ? '<div class="site-group-title">本地部署</div>' + localSites.map(siteHtml).join('')
+          : '');
 
       fillSiteBalances();
     }
 
+    // 局域网 / 本机上的模型服务（Ollama、LM Studio 之类）算「本地部署」
+    function isLocalUrl(url) {
+      try {
+        const host = new URL(url, location.href).hostname.toLowerCase();
+        return host === 'localhost' || host === '0.0.0.0' ||
+          host.slice(-6) === '.local' ||
+          /^127\./.test(host) || /^10\./.test(host) ||
+          /^192\.168\./.test(host) ||
+          /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+      } catch (e) {
+        return false;
+      }
+    }
+
     // 站点行上的余额：先显示上次存的；点一下才去 live 查
     function fillSiteBalances() {
-      document.querySelectorAll('.site-balance').forEach((node) => {
+      document.querySelectorAll('.site-balance-btn').forEach((node) => {
         const url = node.dataset.balance;
         if (!url) return;
 

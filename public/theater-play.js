@@ -2014,6 +2014,8 @@
     sending = true;
     closeSheets();
 
+    let pendingBlock = null;
+
     if (action) {
       const block = document.createElement('div');
       block.className = 'user-block';
@@ -2024,6 +2026,7 @@
 
       block.appendChild(bubble);
       $('story').appendChild(block);
+      pendingBlock = block;
       scrollToBottom();
     }
 
@@ -2055,11 +2058,43 @@
       scrollToLatestNarration();
       updateToLatest();
     } catch (error) {
-      alert('生成失败：' + error.message);
+      showActionFailure(action, options, error, pendingBlock);
     } finally {
       hideTyping();
       sending = false;
     }
+  }
+
+  // 这一步没生成出来：撤掉没接上的那句话，原地给提示 + 「再次生成」
+  function showActionFailure(action, options, error, pendingBlock) {
+    const story = $('story');
+    if (!story) return;
+
+    if (pendingBlock && pendingBlock.parentNode) pendingBlock.remove();
+
+    const old = story.querySelector('.story-fail');
+    if (old) old.remove();
+
+    const box = document.createElement('div');
+    box.className = 'story-fail';
+
+    const text = document.createElement('div');
+    text.className = 'story-fail-text';
+    text.textContent = '这一步没生成出来：' + ((error && error.message) || '连不上服务');
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'story-fail-btn';
+    button.textContent = '再次生成';
+    button.addEventListener('click', () => {
+      box.remove();
+      sendAction(action, options || {});
+    });
+
+    box.appendChild(text);
+    box.appendChild(button);
+    story.appendChild(box);
+    scrollToBottom();
   }
 
   // 撤回上一步：删掉刚刚这一步，回到上一次的选项重选
