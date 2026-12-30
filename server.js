@@ -5,6 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const db = require('./db');
 const { getActiveWorldId } = require('./worlds');
+const { TASK_MODEL_SETTINGS, TASK_MODEL_KEYS, getTaskModelId } = require('./llm');
 
 const app = express();
 const PORT = process.env.PORT || 8787;
@@ -435,6 +436,59 @@ app.delete('/api/models/:id', (req, res) => {
   db.prepare('DELETE FROM model_profiles WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
+
+// 各用途用哪个模型（剧场回复 / 剧场生图描述 / 角色朋友圈）
+app.get('/api/model-tasks', (req, res) => {
+  const tasks = Object.keys(TASK_MODEL_SETTINGS).map((task) => {
+    const id = getTaskModelId(task);
+    let row = null;
+
+    if (id > 0) {
+      row = db.prepare(`
+        SELECT id, name FROM model_profiles WHERE id = ? AND is_image = 0
+      `).get(id) || null;
+    }
+
+    return {
+      task: task,
+      label: TASK_MODEL_SETTINGS[task],
+      model_id: row ? Number(row.id) : 0,
+      model_name: row ? row.name : ''
+    };
+  });
+
+  res.json({ tasks: tasks });
+});
+
+app.post('/api/model-tasks', (req, res) => {
+  const body = req.body || {};
+  const task = String(body.task || '').trim();
+  const key = TASK_MODEL_KEYS[task];
+
+  if (!key) {
+    return res.status(400).json({ error: '没有这种用途' });
+  }
+
+  const modelId = Number(body.model_id) || 0;
+
+  if (modelId > 0) {
+    const row = db.prepare(`
+      SELECT id FROM model_profiles WHERE id = ? AND is_image = 0
+    `).get(modelId);
+
+    if (!row) {
+      return res.status(404).json({ error: '这个文本模型不存在' });
+    }
+
+    db.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)')
+      .run(key, String(modelId));
+  } else {
+    db.prepare('DELETE FROM app_settings WHERE key = ?').run(key);
+  }
+
+  res.json({ ok: true, task: task, model_id: modelId });
+});
+
 
 // 1x1 的小图，用来探「这个模型到底吃不吃图片输入」
 const VISION_PROBE_IMAGE =

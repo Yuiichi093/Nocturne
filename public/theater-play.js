@@ -2440,7 +2440,19 @@
 
       // 只列能当对话用的（生图模型不会写剧情）
       const chatRows = rows.filter((row) => !row.is_image);
-      const current = chatRows.filter((row) => row.is_default)[0] ||
+
+      // 剧场回复可以在模型页单独指定；没指定就跟随默认
+      let taskModelId = 0;
+
+      try {
+        const taskRes = await fetch('/api/model-tasks');
+        const taskData = await taskRes.json().catch(() => ({}));
+        const item = (taskData.tasks || []).filter((task) => task.task === 'theater')[0];
+        taskModelId = Number(item && item.model_id) || 0;
+      } catch (error) {}
+
+      const current = chatRows.filter((row) => Number(row.id) === taskModelId)[0] ||
+        chatRows.filter((row) => row.is_default)[0] ||
         chatRows[0];
 
       if (!chatRows.length) {
@@ -2454,14 +2466,67 @@
       group.className = 'model-pick';
       box.appendChild(group);
 
+      // 搜索：按名称 / 模型名 / 站点名 / 地址找已保存的模型
+      const searchInput = document.createElement('input');
+      searchInput.type = 'search';
+      searchInput.className = 'model-pick-search';
+      searchInput.placeholder = '搜索已保存的模型 / 站点';
+
+      const searchResults = document.createElement('div');
+      searchResults.className = 'model-pick-body';
+      searchResults.hidden = true;
+
+      box.insertBefore(searchInput, group);
+      box.appendChild(searchResults);
+
+      const searchText = (row) => [row.name, row.model, row.site_name, row.base_url]
+        .filter(Boolean).join(' ').toLowerCase();
+
+      const applySearch = () => {
+        const query = searchInput.value.trim().toLowerCase();
+
+        searchResults.innerHTML = '';
+
+        if (!query) {
+          group.hidden = false;
+          searchResults.hidden = true;
+          return;
+        }
+
+        group.hidden = true;
+        searchResults.hidden = false;
+
+        const matches = chatRows.filter((row) => searchText(row).includes(query));
+
+        if (!matches.length) {
+          const empty = document.createElement('div');
+          empty.className = 'model-search-empty';
+          empty.textContent = '没找到匹配的模型';
+          searchResults.appendChild(empty);
+          return;
+        }
+
+        matches.forEach((row) => {
+          const label = row.name + (row.model ? ' · ' + row.model : '') +
+            (row.site_name ? ' · ' + row.site_name : '');
+          searchResults.appendChild(choice(
+            label,
+            Boolean(current && Number(current.id) === Number(row.id)),
+            (button) => pick(row, button)
+          ));
+        });
+      };
+
+      searchInput.addEventListener('input', applySearch);
+
       const pick = async (row, button) => {
         button.disabled = true;
 
         try {
-          const response = await fetch('/api/models/' + row.id, {
-            method: 'PUT',
+          const response = await fetch('/api/model-tasks', {
+            method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ is_default: 1, is_image: 0 })
+            body: JSON.stringify({ task: 'theater', model_id: row.id })
           });
 
           if (!response.ok) {
@@ -2609,12 +2674,24 @@
                         base_url: site.url,
                         model: modelId,
                         site_name: site.name,
-                        is_default: 1,
+                        is_default: 0,
                         is_image: 0
                       })
                     });
 
                     if (!create.ok) throw new Error('添加失败');
+
+                    const created = await create.json().catch(() => ({}));
+
+                    if (!created.id) throw new Error('添加失败');
+
+                    const bind = await fetch('/api/model-tasks', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ task: 'theater', model_id: created.id })
+                    });
+
+                    if (!bind.ok) throw new Error('绑定失败');
 
                     closeSheets();
                   } catch (error) {

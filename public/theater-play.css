@@ -1209,6 +1209,32 @@ body.sheet-open {
   gap: 6px;
 }
 
+.model-pick[hidden] {
+  display: none;
+}
+
+.model-pick-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(14px * var(--font-scale, 1));
+  outline: none;
+}
+
+.model-pick-search::placeholder { color: var(--muted); }
+
+.model-search-empty {
+  padding: 10px 2px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
 .model-pick-title {
   margin-top: 10px;
   color: var(--muted);

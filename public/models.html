@@ -482,6 +482,31 @@
       font-size: calc(11px * var(--font-scale, 1));
     }
 
+    .task-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 10px 0;
+    }
+
+    .task-row label {
+      color: var(--ink);
+      font-size: calc(13px * var(--font-scale, 1));
+    }
+
+    .task-row select {
+      flex: 0 1 auto;
+      max-width: 64%;
+      padding: 9px 12px;
+      border: 1px solid var(--glass-line, var(--line));
+      border-radius: 12px;
+      background: var(--glass-bg-soft, transparent);
+      color: var(--ink);
+      font: inherit;
+      font-size: calc(12px * var(--font-scale, 1));
+    }
+
 
     /* 自带的输入弹窗，替代系统 prompt */
     .ask-mask {
@@ -635,6 +660,13 @@
     <div id="siteList" class="site-list">加载中...</div>
   </section>
 
+  <!-- 各用途用哪个模型：不选就跟着默认文本模型 -->
+  <section class="card" id="taskCard">
+    <h2>各用途用哪个模型</h2>
+    <p class="sub" style="margin-bottom:10px">不选就跟随默认。聊天的「换模型」改默认模型，剧场的「换模型」改「剧场回复」。</p>
+    <div id="taskList">读取中…</div>
+  </section>
+
   <!-- 添加：默认收起，点「＋ 添加」才出来 -->
   <form class="card" id="modelForm" hidden>
     <h2>添加模型</h2>
@@ -723,6 +755,12 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
 
     // 自带的输入弹窗：返回输入的字符串，取消返回 null
     function askInput(title, message, value, placeholder) {
@@ -1173,11 +1211,73 @@
         renderFavorites(rows);
         renderFavFolders(rows);
         renderSiteList(rows);
+        loadTaskModels(rows);
       } catch (error) {
         const box = $('siteList');
         if (box) box.textContent = '加载失败：' + error.message;
       }
     }
+
+    // 各用途用哪个模型
+    async function loadTaskModels(rows) {
+      const box = $('taskList');
+      if (!box) return;
+
+      let tasks = [];
+
+      try {
+        const data = await api('/api/model-tasks');
+        tasks = Array.isArray(data.tasks) ? data.tasks : [];
+      } catch (error) {
+        box.textContent = '读取失败：' + error.message;
+        return;
+      }
+
+      const texts = (rows || []).filter((row) => !row.is_image);
+      const defaultRow = texts.filter((row) => row.is_default)[0] || texts[0];
+
+      if (!texts.length) {
+        box.textContent = '还没有文字模型，先加一个。';
+        return;
+      }
+
+      box.innerHTML = tasks.map((item) => {
+        const options = [
+          '<option value="0">跟随默认' +
+          (defaultRow ? '（' + escapeHtml(defaultRow.name) + '）' : '') +
+          '</option>'
+        ].concat(texts.map((row) => (
+          '<option value="' + row.id + '"' +
+          (Number(item.model_id) === Number(row.id) ? ' selected' : '') +
+          '>' + escapeHtml(row.name) + '</option>'
+        ))).join('');
+
+        return '<div class="task-row">' +
+          '<label>' + escapeHtml(item.label) + '</label>' +
+          '<select data-task="' + escapeHtml(item.task) + '">' + options + '</select>' +
+          '</div>';
+      }).join('');
+    }
+
+    $('taskList').addEventListener('change', async (event) => {
+      const select = event.target.closest('select[data-task]');
+      if (!select) return;
+
+      try {
+        await api('/api/model-tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            task: select.dataset.task,
+            model_id: Number(select.value) || 0
+          })
+        });
+        setStatus('用途模型已保存。');
+        await loadModels();
+      } catch (error) {
+        setStatus('保存失败：' + error.message);
+      }
+    });
 
     $('modelForm').addEventListener('submit', async (event) => {
       event.preventDefault();

@@ -2,6 +2,7 @@ const { getActiveWorldId } = require('./worlds');
 const { getWorldbookContext } = require('./worldbook');
 const { getCalendarContext } = require('./calendar-context');
 const momentAi = require('./moment-ai');
+const { getTaskModelRow } = require('./llm');
 
 module.exports = function (app, db) {
   function cleanText(value) {
@@ -442,11 +443,7 @@ module.exports = function (app, db) {
   // 手动触发一次自动发布（调试 / 想让角色现在就发一条时用）
   app.post('/api/moments/auto/run', async (req, res) => {
     // 没配文本模型时这是用户侧的问题，不该报 500（同族接口都是 400）
-    const hasTextModel = db.prepare(`
-      SELECT id FROM model_profiles
-      WHERE is_image = 0
-      LIMIT 1
-    `).get();
+    const hasTextModel = getTaskModelRow('moments');
 
     if (!hasTextModel) {
       return res.status(400).json({
@@ -480,12 +477,7 @@ module.exports = function (app, db) {
       return res.status(404).json({ error: '角色不存在' });
     }
 
-    const modelRow = db.prepare(`
-      SELECT * FROM model_profiles
-      WHERE is_image = 0
-      ORDER BY is_default DESC, id DESC
-      LIMIT 1
-    `).get();
+    const modelRow = getTaskModelRow('moments');
 
     if (!modelRow) {
       return res.status(400).json({ error: '还没有配置模型 API' });

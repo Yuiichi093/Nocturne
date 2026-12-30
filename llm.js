@@ -34,6 +34,43 @@ function getDefaultModel() {
   `).get();
 }
 
+// 按用途指定模型：剧场回复 / 剧场生图描述 / 角色朋友圈各自可以选一个文本模型。
+// 没单独指定（或指定的模型被删了）就落回默认文本模型。
+const TASK_MODEL_SETTINGS = {
+  theater: '剧场回复',
+  theater_prompt: '剧场生图描述',
+  moments: '角色朋友圈'
+};
+
+const TASK_MODEL_KEYS = {
+  theater: 'task_model_theater',
+  theater_prompt: 'task_model_theater_prompt',
+  moments: 'task_model_moments'
+};
+
+function getTaskModelId(task) {
+  const key = TASK_MODEL_KEYS[task];
+
+  if (!key) return 0;
+
+  const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key);
+  return Number(row && row.value) || 0;
+}
+
+function getTaskModelRow(task) {
+  const id = getTaskModelId(task);
+
+  if (id > 0) {
+    const found = db.prepare(`
+      SELECT * FROM model_profiles WHERE id = ? AND is_image = 0
+    `).get(id);
+
+    if (found) return found;
+  }
+
+  return getDefaultModel();
+}
+
 function parseExtraHeaders(text) {
   try {
     return JSON.parse(text || '{}') || {};
@@ -666,6 +703,10 @@ module.exports = {
   describeImage,
   imageToDataUrl,
   getDefaultModel,
+  getTaskModelRow,
+  getTaskModelId,
+  TASK_MODEL_SETTINGS,
+  TASK_MODEL_KEYS,
   buildChatUrl,
   parseJsonLoose,
   stripCodeFence

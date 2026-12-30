@@ -9,7 +9,7 @@ const db = require('./db');
 const { getActiveWorldId } = require('./worlds');
 const { getWorldbookContextByNames } = require('./worldbook');
 const { getCalendarContext } = require('./calendar-context');
-const { callModel, describeImage, parseJsonLoose } = require('./llm');
+const { callModel, describeImage, parseJsonLoose, getTaskModelRow } = require('./llm');
 
 const KEYS = {
   enabled: 'moments_auto_enabled',
@@ -277,6 +277,7 @@ async function generateMomentForCharacter(characterId, options) {
   ].filter(Boolean).join('\n');
 
   const result = await callModel({
+    modelRow: getTaskModelRow('moments'),
     system,
     user: '发一条朋友圈。',
     temperature: Number(opts.temperature ?? 0.95),
@@ -376,6 +377,7 @@ async function generateCommentsForMoment(momentId, options) {
   ].filter(Boolean).join('\n');
 
   const result = await callModel({
+    modelRow: getTaskModelRow('moments'),
     system,
     user: '请给出评论。',
     temperature: Number(opts.temperature ?? 0.9),

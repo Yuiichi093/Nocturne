@@ -1118,6 +1118,28 @@ body.chat-avatar-square .header-avatar img {
   display: none;
 }
 
+.model-pick-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0 4px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(13px * var(--font-scale, 1));
+  outline: none;
+}
+
+.model-pick-search::placeholder { color: var(--muted); }
+
+.model-search-empty {
+  padding: 10px 2px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
 .model-pick-title {
   margin-top: 8px;
   color: var(--muted);

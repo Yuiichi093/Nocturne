@@ -942,6 +942,59 @@
       group.className = 'model-pick';
       box.appendChild(group);
 
+      // 搜索：按名称 / 模型名 / 站点名 / 地址找已保存的模型
+      const searchInput = document.createElement('input');
+      searchInput.type = 'search';
+      searchInput.className = 'model-pick-search';
+      searchInput.placeholder = '搜索已保存的模型 / 站点';
+
+      const searchResults = document.createElement('div');
+      searchResults.className = 'model-pick-body';
+      searchResults.hidden = true;
+
+      box.insertBefore(searchInput, group);
+      box.appendChild(searchResults);
+
+      const searchText = (row) => [row.name, row.model, row.site_name, row.base_url]
+        .filter(Boolean).join(' ').toLowerCase();
+
+      const applySearch = () => {
+        const query = searchInput.value.trim().toLowerCase();
+
+        searchResults.innerHTML = '';
+
+        if (!query) {
+          group.hidden = false;
+          searchResults.hidden = true;
+          return;
+        }
+
+        group.hidden = true;
+        searchResults.hidden = false;
+
+        const matches = chatRows.filter((row) => searchText(row).includes(query));
+
+        if (!matches.length) {
+          const empty = document.createElement('div');
+          empty.className = 'model-search-empty';
+          empty.textContent = '没找到匹配的模型';
+          searchResults.appendChild(empty);
+          return;
+        }
+
+        matches.forEach((row) => {
+          const label = row.name + (row.model ? ' · ' + row.model : '') +
+            (row.site_name ? ' · ' + row.site_name : '');
+          searchResults.appendChild(choice(
+            label,
+            Boolean(current && Number(current.id) === Number(row.id)),
+            (button) => pick(row, button)
+          ));
+        });
+      };
+
+      searchInput.addEventListener('input', applySearch);
+
       const pick = async (row, button) => {
         button.disabled = true;
 

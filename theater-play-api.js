@@ -1,7 +1,7 @@
 const { getActiveWorldId } = require('./worlds');
 const { getWorldbookContext } = require('./worldbook');
 const { getCalendarContext } = require('./calendar-context');
-const { callModel, requestChat } = require('./llm');
+const { callModel, requestChat, getTaskModelRow } = require('./llm');
 
 module.exports = function (app, db) {
   function cleanText(value) {
@@ -238,14 +238,10 @@ module.exports = function (app, db) {
     `).get();
   }
 
-  // 写画面描述要的是文本模型，别挑到生图模型头上
+  // 写画面描述要的是文本模型，别挑到生图模型头上；
+  // 可以在模型页单独指定「剧场生图描述」用哪个，没指定就跟随默认
   function textModelRow() {
-    return db.prepare(`
-      SELECT * FROM model_profiles
-      WHERE is_image = 0
-      ORDER BY is_default DESC, id DESC
-      LIMIT 1
-    `).get();
+    return getTaskModelRow('theater_prompt');
   }
 
   // 模型经常把解释、引号、前缀一起吐出来，这里只留干净的一行画面描述
@@ -870,12 +866,7 @@ module.exports = function (app, db) {
       return res.status(404).json({ error: '剧本不存在' });
     }
 
-    const modelRow = db.prepare(`
-      SELECT * FROM model_profiles
-      WHERE is_image = 0
-      ORDER BY is_default DESC, id DESC
-      LIMIT 1
-    `).get();
+    const modelRow = getTaskModelRow('theater');
 
     if (!modelRow) {
       return res.status(400).json({ error: '还没有配置模型 API' });
@@ -1035,12 +1026,7 @@ module.exports = function (app, db) {
       return res.status(400).json({ error: '还没有旁白可以生成选项' });
     }
 
-    const modelRow = db.prepare(`
-      SELECT * FROM model_profiles
-      WHERE is_image = 0
-      ORDER BY is_default DESC, id DESC
-      LIMIT 1
-    `).get();
+    const modelRow = getTaskModelRow('theater');
 
     if (!modelRow) {
       return res.status(400).json({ error: '还没有配置模型 API' });
@@ -1228,12 +1214,7 @@ module.exports = function (app, db) {
       return res.status(404).json({ error: '剧场会话不存在' });
     }
 
-    const modelRow = db.prepare(`
-      SELECT id FROM model_profiles
-      WHERE is_image = 0
-      ORDER BY is_default DESC, id DESC
-      LIMIT 1
-    `).get();
+    const modelRow = getTaskModelRow('theater');
 
     if (!modelRow) {
       return res.status(400).json({ error: '还没有配置模型 API' });
@@ -1573,12 +1554,7 @@ module.exports = function (app, db) {
 
     // 先确认模型可用，再写用户的行动，
     // 否则没配模型时会把这句话白白留在剧情里
-    const modelRow = db.prepare(`
-      SELECT * FROM model_profiles
-      WHERE is_image = 0
-      ORDER BY is_default DESC, id DESC
-      LIMIT 1
-    `).get();
+    const modelRow = getTaskModelRow('theater');
 
     if (!modelRow) {
       return res.status(400).json({ error: '还没有配置模型 API' });
