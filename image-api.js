@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 function register(app, db) {
   // 每个账号的图片目录不一样，只能在请求上下文里现取；
@@ -395,6 +396,226 @@ function register(app, db) {
     return linked.length ? [linked] : [];
   }
 
+  // NAI 的精准参考（Precise Reference）只对 V4.5 和 V5 Full / Curated 开放。
+  // V5 Full Medium 与 V4 全系不支持，别把参考图发给它们。
+  function naiPreciseReferenceModel(model) {
+    return /^nai-diffusion-(4-5-(full|curated)|5-(full|curated))$/i
+      .test(cleanText(model));
+  }
+
+  // V5 用「character_mainoutfit」才能连服装一起参考；V4.5 只有 character。
+  function naiReferenceType(model) {
+    return /^nai-diffusion-5-/i.test(cleanText(model))
+      ? 'character_mainoutfit'
+      : 'character';
+  }
+
+  function naiDimensions(size) {
+    const match = /^(\d+)\s*[x×]\s*(\d+)$/i.exec(cleanText(size));
+
+    if (!match) return { width: 832, height: 1216 };
+
+    const width = Number(match[1]);
+    const height = Number(match[2]);
+
+    if (!width || !height) return { width: 832, height: 1216 };
+
+    return { width, height };
+  }
+
+  // NAI 原生生图回来的是一整个 ZIP（里面是 image_0.png）。
+  // 这里从 ZIP 的中央目录里取第一张图，不引新依赖；不是图片就报错，
+  // 不会把压缩包当成图片存下来。
+  function extractZipImage(buffer) {
+    if (!buffer || buffer.length < 22) return null;
+
+    const rawExt = sniffImageExt(buffer);
+
+    if (rawExt) return { buffer, ext: rawExt };
+
+    const eocd = buffer.lastIndexOf(
+      Buffer.from([0x50, 0x4b, 0x05, 0x06])
+    );
+
+    if (eocd < 0) return null;
+
+    const count = buffer.readUInt16LE(eocd + 10);
+    let offset = buffer.readUInt32LE(eocd + 16);
+
+    for (let i = 0; i < count; i += 1) {
+      if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== 0x02014b50) {
+        return null;
+      }
+
+      const method = buffer.readUInt16LE(offset + 10);
+      const compressedSize = buffer.readUInt32LE(offset + 20);
+      const nameLength = buffer.readUInt16LE(offset + 28);
+      const extraLength = buffer.readUInt16LE(offset + 30);
+      const commentLength = buffer.readUInt16LE(offset + 32);
+      const localOffset = buffer.readUInt32LE(offset + 42);
+      const name = buffer.slice(offset + 46, offset + 46 + nameLength).toString('utf8');
+
+      if (/\.(png|jpe?g|webp)$/i.test(name)) {
+        if (localOffset + 30 > buffer.length || buffer.readUInt32LE(localOffset) !== 0x04034b50) {
+          return null;
+        }
+
+        const localNameLength = buffer.readUInt16LE(localOffset + 26);
+        const localExtraLength = buffer.readUInt16LE(localOffset + 28);
+        const start = localOffset + 30 + localNameLength + localExtraLength;
+        const compressed = buffer.slice(start, start + compressedSize);
+        let data = null;
+
+        try {
+          if (method === 0) data = compressed;
+          else if (method === 8) data = zlib.inflateRawSync(compressed);
+        } catch (e) {
+          return null;
+        }
+
+        if (!data) return null;
+
+        const ext = sniffImageExt(data);
+
+        return ext ? { buffer: data, ext } : null;
+      }
+
+      offset += 46 + nameLength + extraLength + commentLength;
+    }
+
+    return null;
+  }
+
+  function naiErrorText(text) {
+    const raw = cleanText(text);
+
+    if (!raw) return '';
+
+    try {
+      const data = JSON.parse(raw);
+      return imageApiError(data) || cleanText(data && data.message) ||
+        cleanText(data && data.error && data.error.message) || raw.slice(0, 300);
+    } catch (e) {
+      return raw.slice(0, 300);
+    }
+  }
+
+  async function requestNaiImageWithReference(modelRow, headers, prompt, size, refs) {
+    const model = cleanText(modelRow.model);
+    const { width, height } = naiDimensions(size);
+    const usableRefs = refs.slice(0, 16);
+    const images = [];
+
+    for (const ref of usableRefs) {
+      try {
+        images.push(fs.readFileSync(ref.file).toString('base64'));
+      } catch (e) {
+        // 文件不在了就跳过，别让整张图都生不出来
+      }
+    }
+
+    if (!images.length) {
+      throw new Error('参考图读不出来，没法带图生成');
+    }
+
+    const negative = 'lowres, bad anatomy, bad hands, text, watermark';
+    const referenceType = naiReferenceType(model);
+    const payload = {
+      input: prompt,
+      model,
+      action: 'generate',
+      parameters: {
+        params_version: 4,
+        width,
+        height,
+        scale: 5,
+        sampler: 'k_euler',
+        steps: 28,
+        n_samples: 1,
+        seed: Math.floor(Math.random() * 4294967295),
+        uc: negative,
+        ucPresetId: 'none',
+        qualityPresetId: 'none',
+        dynamic_thresholding: false,
+        controlnet_strength: 1,
+        legacy: false,
+        add_original_image: true,
+        cfg_rescale: 0,
+        noise_schedule: 'native',
+        image_format: 'png',
+        use_coords: false,
+        legacy_v3_extend: false,
+        legacy_uc: false,
+        normalize_reference_strength_multiple: true,
+        v4_prompt: {
+          caption: { base_caption: prompt, char_captions: [] },
+          use_coords: false,
+          use_order: true
+        },
+        v4_negative_prompt: {
+          caption: { base_caption: negative, char_captions: [] },
+          legacy_uc: false
+        },
+        characterPrompts: [],
+        director_reference_images: images,
+        director_reference_descriptions: images.map(() => ({
+          caption: { base_caption: referenceType, char_captions: [] },
+          legacy_uc: false
+        })),
+        director_reference_information_extracted: images.map(() => 1),
+        director_reference_strength_values: images.map(() => 1),
+        director_reference_secondary_strength_values: images.map(() => 0)
+      },
+      use_new_shared_trial: true
+    };
+
+    let lastError = '';
+
+    for (const url of buildUrls(modelRow.base_url, 'ai/generate-image')) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 240000);
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+
+        const buffer = Buffer.from(await response.arrayBuffer());
+
+        if (!response.ok) {
+          lastError = naiErrorText(buffer.toString('utf8')) ||
+            ('HTTP ' + response.status);
+
+          // 只有路径不存在才试下一个候选地址，权限 / 模型错误不重复打
+          if (response.status === 404 || response.status === 405) continue;
+
+          throw new Error(lastError);
+        }
+
+        const image = extractZipImage(buffer);
+
+        if (image) {
+          return { url: saveImage(image.buffer, image.ext) };
+        }
+
+        throw new Error(naiErrorText(buffer.toString('utf8')) || 'NAI 生图返回里没有图片');
+      } catch (error) {
+        if (error.name === 'AbortError') {
+          throw new Error('NAI 生图超时');
+        }
+
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    throw new Error(lastError || 'NAI 原生参考图接口不可用');
+  }
+
   async function requestImageWithReferenceTask(modelRow, headers, prompt, size, refs) {
     const sets = referenceCandidates(refs);
 
@@ -762,6 +983,13 @@ function register(app, db) {
       throw new Error(genError || '生图接口不可用');
     }
 
+    // NAI 精准参考用的是原生接口，不是 /images/edits，
+    // 别再拿 edits 去测一遍然后误报「参考图用不了」。
+    if (naiPreciseReferenceModel(modelRow.model)) {
+      lines.push('参考图：可用（NAI 原生精准参考，生成时会自动带上）');
+      return { ok: true, reply: lines.join('\n') };
+    }
+
     // --- 另一条：带参考图（/images/edits） ---
     const editUrls = buildUrls(modelRow.base_url, 'images/edits');
     let editAnswer = '';
@@ -1007,7 +1235,24 @@ function register(app, db) {
         return base;
       })();
 
-      if (refs.length) {
+      if (refs.length && naiPreciseReferenceModel(modelRow.model)) {
+        try {
+          const result = await requestNaiImageWithReference(
+            modelRow,
+            headers,
+            prompt,
+            size,
+            refs
+          );
+
+          return res.json({ ok: true, url: result.url, with_reference: true });
+        } catch (e) {
+          referenceError = 'NAI 原生参考图没走通：' +
+            String((e && e.message) || '').slice(0, 160);
+        }
+      }
+
+      if (refs.length && !naiPreciseReferenceModel(modelRow.model)) {
         try {
           const result = await requestImageWithReference(
             modelRow,
