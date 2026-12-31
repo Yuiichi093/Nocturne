@@ -555,6 +555,37 @@
       font-size: calc(14px * var(--font-scale, 1));
     }
 
+    .nai-card {
+      max-height: calc(100dvh - 48px);
+      overflow-y: auto;
+    }
+
+    .nai-card textarea,
+    .nai-card select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.035);
+      color: var(--ink);
+      font: inherit;
+      font-size: calc(13px * var(--font-scale, 1));
+      line-height: 1.5;
+      outline: none;
+      resize: vertical;
+    }
+
+    .nai-card textarea:focus,
+    .nai-card select:focus { border-color: var(--ink); }
+
+    .nai-card .field { margin-bottom: 0; }
+
+    .nai-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+
     .ask-actions {
       display: flex;
       gap: 10px;
@@ -753,6 +784,45 @@
     </div>
   </div>
 
+  <div class="ask-mask" id="naiMask" hidden>
+    <div class="ask-card nai-card" role="dialog" aria-modal="true" aria-labelledby="naiTitle">
+      <div class="ask-title" id="naiTitle">NAI 生图参数</div>
+      <div class="ask-message">
+        只对这个 NAI 模型生效。画师串会原样拼在描述最前面；种子留空就每次随机。
+      </div>
+      <div class="field">
+        <label for="naiArtist">画师串</label>
+        <textarea id="naiArtist" rows="2" placeholder="artist:xxx, artist:yyy"></textarea>
+      </div>
+      <div class="field">
+        <label for="naiNegative">负面词</label>
+        <textarea id="naiNegative" rows="2" placeholder="留空用默认：lowres, bad anatomy, bad hands, text, watermark"></textarea>
+      </div>
+      <div class="nai-grid">
+        <div class="field">
+          <label for="naiSteps">步数</label>
+          <input id="naiSteps" type="number" min="1" max="50" step="1">
+        </div>
+        <div class="field">
+          <label for="naiScale">引导系数（CFG）</label>
+          <input id="naiScale" type="number" min="0" max="20" step="0.1">
+        </div>
+      </div>
+      <div class="field">
+        <label for="naiSampler">采样器</label>
+        <select id="naiSampler"></select>
+      </div>
+      <div class="field">
+        <label for="naiSeed">种子（留空每次随机）</label>
+        <input id="naiSeed" type="text" inputmode="numeric" autocomplete="off" placeholder="例如 123456789">
+      </div>
+      <div class="ask-actions">
+        <button class="ghost" type="button" id="naiCancel">取消</button>
+        <button type="button" id="naiSave">保存</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -803,6 +873,119 @@
         input.addEventListener('keydown', onKey);
       });
     }
+
+    // NAI 生图参数：只对 nai-diffusion- 开头的生图模型显示
+    const NAI_SAMPLERS = [
+      ['k_euler', 'k_euler（默认）'],
+      ['k_euler_ancestral', 'k_euler_ancestral'],
+      ['k_dpmpp_2s_ancestral', 'k_dpmpp_2s_ancestral'],
+      ['k_dpmpp_2m', 'k_dpmpp_2m'],
+      ['k_dpmpp_2m_sde', 'k_dpmpp_2m_sde'],
+      ['k_dpmpp_3m_sde', 'k_dpmpp_3m_sde'],
+      ['k_dpmpp_sde', 'k_dpmpp_sde'],
+      ['k_lms', 'k_lms'],
+      ['k_heun', 'k_heun'],
+      ['k_dpm_2', 'k_dpm_2'],
+      ['k_dpm_2_ancestral', 'k_dpm_2_ancestral'],
+      ['k_dpm_fast', 'k_dpm_fast'],
+      ['k_dpm_adaptive', 'k_dpm_adaptive'],
+      ['ddim', 'ddim'],
+      ['ddim_v3', 'ddim_v3']
+    ];
+
+    let naiEditingId = 0;
+
+    (function initNaiEditor() {
+      const select = $('naiSampler');
+
+      if (select) {
+        select.innerHTML = NAI_SAMPLERS.map(([value, label]) => (
+          '<option value="' + value + '">' + label + '</option>'
+        )).join('');
+      }
+    })();
+
+    function openNaiEditor(row) {
+      if (!row) return;
+
+      naiEditingId = Number(row.id) || 0;
+      $('naiArtist').value = row.nai_artist || '';
+      $('naiNegative').value = row.nai_negative || '';
+
+      const steps = Number(row.nai_steps);
+      const scale = Number(row.nai_scale);
+      const select = $('naiSampler');
+
+      $('naiSteps').value = Number.isFinite(steps) && steps > 0 ? steps : 28;
+      $('naiScale').value = row.nai_scale !== null && row.nai_scale !== undefined &&
+        Number.isFinite(scale) ? scale : 5;
+      select.value = row.nai_sampler || 'k_euler';
+      if (select.value !== (row.nai_sampler || 'k_euler')) select.value = 'k_euler';
+      $('naiSeed').value = row.nai_seed || '';
+      $('naiMask').hidden = false;
+    }
+
+    function closeNaiEditor() {
+      $('naiMask').hidden = true;
+      naiEditingId = 0;
+    }
+
+    $('naiCancel').addEventListener('click', closeNaiEditor);
+    $('naiMask').addEventListener('click', (event) => {
+      if (event.target === $('naiMask')) closeNaiEditor();
+    });
+
+    $('naiSave').addEventListener('click', async () => {
+      if (!naiEditingId) return;
+
+      const steps = Number($('naiSteps').value);
+      const scale = Number($('naiScale').value);
+      const seed = $('naiSeed').value.trim();
+
+      if (!Number.isFinite(steps) || steps < 1 || steps > 50) {
+        alert('步数要在 1 到 50 之间');
+        return;
+      }
+
+      if (!Number.isFinite(scale) || scale < 0 || scale > 20) {
+        alert('引导系数要在 0 到 20 之间');
+        return;
+      }
+
+      if (seed && (!/^\d{1,10}$/.test(seed) || Number(seed) > 4294967295)) {
+        alert('种子要填 0 到 4294967295 之间的整数，留空随机');
+        return;
+      }
+
+      const save = $('naiSave');
+      const original = save.textContent;
+
+      save.disabled = true;
+      save.textContent = '保存中…';
+
+      try {
+        await api('/api/models/' + naiEditingId, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nai_artist: $('naiArtist').value,
+            nai_negative: $('naiNegative').value,
+            nai_steps: steps,
+            nai_scale: scale,
+            nai_sampler: $('naiSampler').value,
+            nai_seed: seed
+          })
+        });
+        closeNaiEditor();
+        setStatus('NAI 参数保存好了。');
+        await loadModels();
+      } catch (error) {
+        alert('保存失败：' + error.message);
+      } finally {
+        save.disabled = false;
+        save.textContent = original;
+      }
+    });
 
     // 最上面：当前在用的三个模型，横着一行一行，一眼看得出是哪个
     function renderFavorites(rows) {
@@ -1037,6 +1220,9 @@
             ' data-vision="' + row.id + '" data-on="' + (row.is_vision ? 1 : 0) + '">看图</button>' +
             '<button class="ghost' + (row.is_image ? ' on' : '') + '" type="button"' +
             ' data-image="' + row.id + '" data-on="' + (row.is_image ? 1 : 0) + '">生图</button>' +
+            (row.is_image && /^nai-diffusion-/i.test(row.model || '')
+              ? '<button class="ghost" type="button" data-nai="' + row.id + '">NAI 参数</button>'
+              : '') +
             '<button class="ghost" type="button" data-rename="' + row.id + '">改名</button>' +
             '<button class="ghost" type="button" data-billing="' + row.id + '"' +
             ' data-billingmode="' + escapeHtml(row.billing_mode || 'token') + '"' +
@@ -1416,6 +1602,7 @@
 
     $('siteList').addEventListener('click', async (event) => {
       const testId = event.target.dataset.test;
+      const naiId = event.target.dataset.nai;
       const deleteId = event.target.dataset.delete;
       const keyId = event.target.dataset.key;
       const visionId = event.target.dataset.vision;
@@ -1433,6 +1620,13 @@
       const pickModel = event.target.dataset.pick;
       const siteIdForCatalog = event.target.dataset.cat;
       const siteForPick = event.target.dataset.picksite;
+
+      // NAI 参数：画师串、负面词、步数、采样器、引导系数和种子
+      if (naiId) {
+        const row = savedRows.filter((item) => Number(item.id) === Number(naiId))[0];
+        openNaiEditor(row);
+        return;
+      }
 
       // 站点改名：这家站点下所有模型一起改
       if (siteNameId) {

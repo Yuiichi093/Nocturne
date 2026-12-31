@@ -248,6 +248,79 @@ function cleanText(value) {
   return String(value ?? '').trim();
 }
 
+const NAI_SAMPLERS = [
+  'k_euler',
+  'k_euler_ancestral',
+  'k_dpmpp_2s_ancestral',
+  'k_dpmpp_2m',
+  'k_dpmpp_2m_sde',
+  'k_dpmpp_3m_sde',
+  'k_dpmpp_sde',
+  'k_lms',
+  'k_heun',
+  'k_dpm_2',
+  'k_dpm_2_ancestral',
+  'k_dpm_fast',
+  'k_dpm_adaptive',
+  'ddim',
+  'ddim_v3'
+];
+
+// 只收界面能填的 NAI 参数；种子留空表示每次随机
+function parseNaiSettings(body) {
+  const updates = {};
+
+  if (body.nai_artist !== undefined) {
+    updates.nai_artist = cleanText(body.nai_artist).slice(0, 1000);
+  }
+
+  if (body.nai_negative !== undefined) {
+    updates.nai_negative = cleanText(body.nai_negative).slice(0, 1000);
+  }
+
+  if (body.nai_steps !== undefined) {
+    const steps = Number(body.nai_steps);
+
+    if (!Number.isFinite(steps) || steps < 1 || steps > 50) {
+      return { error: '步数要在 1 到 50 之间' };
+    }
+
+    updates.nai_steps = Math.round(steps);
+  }
+
+  if (body.nai_scale !== undefined) {
+    const scale = Number(body.nai_scale);
+
+    if (!Number.isFinite(scale) || scale < 0 || scale > 20) {
+      return { error: '引导系数要在 0 到 20 之间' };
+    }
+
+    updates.nai_scale = scale;
+  }
+
+  if (body.nai_sampler !== undefined) {
+    const sampler = cleanText(body.nai_sampler);
+
+    if (!NAI_SAMPLERS.includes(sampler)) {
+      return { error: '不认识的采样器：' + sampler };
+    }
+
+    updates.nai_sampler = sampler;
+  }
+
+  if (body.nai_seed !== undefined) {
+    const seed = cleanText(body.nai_seed);
+
+    if (seed && (!/^\d{1,10}$/.test(seed) || Number(seed) > 4294967295)) {
+      return { error: '种子要填 0 到 4294967295 之间的整数，留空随机' };
+    }
+
+    updates.nai_seed = seed;
+  }
+
+  return { updates };
+}
+
 app.get('/api/models', (req, res) => {
   const rows = db.prepare(`
     SELECT
@@ -267,6 +340,12 @@ app.get('/api/models', (req, res) => {
       site_name,
       billing_mode,
       price_per_call,
+      nai_artist,
+      nai_negative,
+      nai_steps,
+      nai_scale,
+      nai_sampler,
+      nai_seed,
       created_at,
       CASE WHEN api_key <> '' THEN 1 ELSE 0 END AS has_key
     FROM model_profiles
@@ -364,6 +443,17 @@ app.put('/api/models/:id', (req, res) => {
   if (!row) {
     return res.status(404).json({ error: '模型不存在' });
   }
+
+  // NAI 生图参数：只收界面能填的几项，步数和引导系数先检查范围
+  const nai = parseNaiSettings(body);
+  if (nai.error) {
+    return res.status(400).json({ error: nai.error });
+  }
+
+  Object.keys(nai.updates).forEach((column) => {
+    db.prepare(`UPDATE model_profiles SET ${column} = ? WHERE id = ?`)
+      .run(nai.updates[column], row.id);
+  });
 
   // 补充：允许单独补填 / 更换 Key（恢复过不带 Key 的备份之后要用）
   if (body.api_key !== undefined && cleanText(body.api_key)) {

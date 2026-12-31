@@ -20,6 +20,28 @@ function register(app, db) {
     return String(value == null ? '' : value).trim();
   }
 
+  const NAI_DEFAULT_NEGATIVE = 'lowres, bad anatomy, bad hands, text, watermark';
+  const NAI_DEFAULT_STEPS = 28;
+  const NAI_DEFAULT_SCALE = 5;
+  const NAI_DEFAULT_SAMPLER = 'k_euler';
+  const NAI_SAMPLERS = [
+    'k_euler',
+    'k_euler_ancestral',
+    'k_dpmpp_2s_ancestral',
+    'k_dpmpp_2m',
+    'k_dpmpp_2m_sde',
+    'k_dpmpp_3m_sde',
+    'k_dpmpp_sde',
+    'k_lms',
+    'k_heun',
+    'k_dpm_2',
+    'k_dpm_2_ancestral',
+    'k_dpm_fast',
+    'k_dpm_adaptive',
+    'ddim',
+    'ddim_v3'
+  ];
+
   function parseHeaders(text) {
     try {
       return JSON.parse(text || '{}') || {};
@@ -403,6 +425,63 @@ function register(app, db) {
       .test(cleanText(model));
   }
 
+  function naiModel(model) {
+    return /^nai-diffusion-/i.test(cleanText(model));
+  }
+
+  // 画师串只拼在描述前面，不替她改写法；已经原样写在描述里就不重复拼
+  function naiPrompt(modelRow, prompt) {
+    const artist = cleanText(modelRow && modelRow.nai_artist);
+
+    if (!artist || prompt.includes(artist)) return prompt;
+
+    return artist + ', ' + prompt;
+  }
+
+  // 和默认值完全一样时继续走原来的接口，别因为点开保存过一次就换了路
+  function naiSettingsConfigured(modelRow) {
+    return Boolean(
+      cleanText(modelRow.nai_artist) ||
+      cleanText(modelRow.nai_negative) ||
+      cleanText(modelRow.nai_seed) ||
+      (Number(modelRow.nai_steps) !== NAI_DEFAULT_STEPS) ||
+      (Number(modelRow.nai_scale) !== NAI_DEFAULT_SCALE) ||
+      (cleanText(modelRow.nai_sampler) !== NAI_DEFAULT_SAMPLER)
+    );
+  }
+
+  function naiStepsValue(modelRow) {
+    const steps = Number(modelRow.nai_steps);
+
+    if (!Number.isFinite(steps)) return NAI_DEFAULT_STEPS;
+
+    return Math.min(50, Math.max(1, Math.round(steps)));
+  }
+
+  function naiScaleValue(modelRow) {
+    const scale = Number(modelRow.nai_scale);
+
+    if (!Number.isFinite(scale)) return NAI_DEFAULT_SCALE;
+
+    return Math.min(20, Math.max(0, scale));
+  }
+
+  function naiSamplerValue(modelRow) {
+    const sampler = cleanText(modelRow.nai_sampler);
+
+    return NAI_SAMPLERS.includes(sampler) ? sampler : NAI_DEFAULT_SAMPLER;
+  }
+
+  function naiSeedValue(modelRow) {
+    const seed = cleanText(modelRow.nai_seed);
+
+    if (/^\d{1,10}$/.test(seed) && Number(seed) <= 4294967295) {
+      return Number(seed);
+    }
+
+    return Math.floor(Math.random() * 4294967295);
+  }
+
   // V5 用「character_mainoutfit」才能连服装一起参考；V4.5 只有 character。
   function naiReferenceType(model) {
     return /^nai-diffusion-5-/i.test(cleanText(model))
@@ -500,10 +579,10 @@ function register(app, db) {
     }
   }
 
-  async function requestNaiImageWithReference(modelRow, headers, prompt, size, refs) {
+  async function requestNaiImage(modelRow, headers, prompt, size, refs) {
     const model = cleanText(modelRow.model);
     const { width, height } = naiDimensions(size);
-    const usableRefs = refs.slice(0, 16);
+    const usableRefs = Array.isArray(refs) ? refs.slice(0, 16) : [];
     const images = [];
 
     for (const ref of usableRefs) {
@@ -514,12 +593,13 @@ function register(app, db) {
       }
     }
 
-    if (!images.length) {
+    if (usableRefs.length && !images.length) {
       throw new Error('参考图读不出来，没法带图生成');
     }
 
-    const negative = 'lowres, bad anatomy, bad hands, text, watermark';
+    const negative = cleanText(modelRow.nai_negative) || NAI_DEFAULT_NEGATIVE;
     const referenceType = naiReferenceType(model);
+    const hasRefs = images.length > 0;
     const payload = {
       input: prompt,
       model,
@@ -528,11 +608,11 @@ function register(app, db) {
         params_version: 4,
         width,
         height,
-        scale: 5,
-        sampler: 'k_euler',
-        steps: 28,
+        scale: naiScaleValue(modelRow),
+        sampler: naiSamplerValue(modelRow),
+        steps: naiStepsValue(modelRow),
         n_samples: 1,
-        seed: Math.floor(Math.random() * 4294967295),
+        seed: naiSeedValue(modelRow),
         uc: negative,
         ucPresetId: 'none',
         qualityPresetId: 'none',
@@ -557,14 +637,16 @@ function register(app, db) {
           legacy_uc: false
         },
         characterPrompts: [],
-        director_reference_images: images,
-        director_reference_descriptions: images.map(() => ({
-          caption: { base_caption: referenceType, char_captions: [] },
-          legacy_uc: false
-        })),
-        director_reference_information_extracted: images.map(() => 1),
-        director_reference_strength_values: images.map(() => 1),
-        director_reference_secondary_strength_values: images.map(() => 0)
+        ...(hasRefs ? {
+          director_reference_images: images,
+          director_reference_descriptions: images.map(() => ({
+            caption: { base_caption: referenceType, char_captions: [] },
+            legacy_uc: false
+          })),
+          director_reference_information_extracted: images.map(() => 1),
+          director_reference_strength_values: images.map(() => 1),
+          director_reference_secondary_strength_values: images.map(() => 0)
+        } : {})
       },
       use_new_shared_trial: true
     };
@@ -613,7 +695,7 @@ function register(app, db) {
       }
     }
 
-    throw new Error(lastError || 'NAI 原生参考图接口不可用');
+    throw new Error(lastError || 'NAI 原生接口不可用');
   }
 
   async function requestImageWithReferenceTask(modelRow, headers, prompt, size, refs) {
@@ -1221,6 +1303,13 @@ function register(app, db) {
       ? referenceImagesFromUrls(explicitRefs)
       : referenceImages(Number(req.body && req.body.character_id || 0));
 
+    // NAI 模型才吃画师串；参数和默认值一样时不改走原接口
+    const inputPrompt = naiModel(modelRow.model)
+      ? naiPrompt(modelRow, prompt)
+      : prompt;
+    const useNaiNative = naiModel(modelRow.model) &&
+      naiSettingsConfigured(modelRow);
+
     try {
       // 有参考图就先试着带参考图生成；这条路不通再退回纯文字生成
       let referenceError = '';
@@ -1237,10 +1326,10 @@ function register(app, db) {
 
       if (refs.length && naiPreciseReferenceModel(modelRow.model)) {
         try {
-          const result = await requestNaiImageWithReference(
+          const result = await requestNaiImage(
             modelRow,
             headers,
-            prompt,
+            inputPrompt,
             size,
             refs
           );
@@ -1256,7 +1345,7 @@ function register(app, db) {
         try {
           const result = await requestImageWithReference(
             modelRow,
-            prompt,
+            inputPrompt,
             size,
             refs,
             // 上次多张被拒过的模型就别再试多张了，省一趟白等
@@ -1283,7 +1372,7 @@ function register(app, db) {
           const taskResult = await requestImageWithReferenceTask(
             modelRow,
             headers,
-            prompt,
+            inputPrompt,
             size,
             refs
           );
@@ -1304,7 +1393,20 @@ function register(app, db) {
         }
       }
 
-      const url = await requestImage(modelRow, prompt, size);
+      // 设了 NAI 参数、又没有参考图：走 NAI 原生接口，步数 / 采样器 / 负面词才用得上
+      if (!refs.length && useNaiNative) {
+        const result = await requestNaiImage(
+          modelRow,
+          headers,
+          inputPrompt,
+          size,
+          []
+        );
+
+        return res.json({ ok: true, url: result.url, with_reference: false });
+      }
+
+      const url = await requestImage(modelRow, inputPrompt, size);
 
       // 只有「有参考图但没套上」才带 reference_error；
       // 本来就没有参考图的，不要凭空多这个字段
