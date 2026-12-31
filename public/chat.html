@@ -83,6 +83,13 @@
         placeholder="描述想看的画面"
       ></textarea>
     </div>
+    <button class="naiq-row" id="naiqRow" type="button" hidden>
+      <span class="naiq-info">
+        <span class="naiq-title">NAI 参数</span>
+        <span class="naiq-summary" id="naiqSummary">用模型默认</span>
+      </span>
+      <span class="naiq-open">调试</span>
+    </button>
     <button class="menu-btn" id="imageGenerateBtn" type="button">画一张并发送</button>
     <button class="menu-btn ghost" data-chat-close type="button">取消</button>
   </div>
@@ -192,5 +199,6 @@
   <script src="/chat-actions.js"></script>
   <script src="/back-nav.js"></script>
   <script src="/save-image.js"></script>
+  <script src="/nai-quick.js"></script>
 </body>
 </html>

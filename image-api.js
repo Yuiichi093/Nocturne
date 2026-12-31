@@ -1272,7 +1272,13 @@ function register(app, db) {
     res.json(row ? {
       id: row.id,
       name: row.name,
-      model: row.model
+      model: row.model,
+      nai_artist: row.nai_artist || '',
+      nai_negative: row.nai_negative || '',
+      nai_steps: row.nai_steps == null ? 28 : row.nai_steps,
+      nai_scale: row.nai_scale == null ? 5 : row.nai_scale,
+      nai_sampler: row.nai_sampler || 'k_euler',
+      nai_seed: row.nai_seed || ''
     } : null);
   });
 
