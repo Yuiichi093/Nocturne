@@ -162,8 +162,7 @@ select {
 .crop-helper-backdrop,
 .home-bg-sheet-backdrop,
 .moment-sheet-backdrop,
-.variant-sheet-backdrop,
-.home-overlay {
+.variant-sheet-backdrop {
   background: rgba(0, 0, 0, 0.3);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -179,8 +178,7 @@ html[data-theme="dark"] .picker-backdrop,
 html[data-theme="dark"] .crop-helper-backdrop,
 html[data-theme="dark"] .home-bg-sheet-backdrop,
 html[data-theme="dark"] .moment-sheet-backdrop,
-html[data-theme="dark"] .variant-sheet-backdrop,
-html[data-theme="dark"] .home-overlay {
+html[data-theme="dark"] .variant-sheet-backdrop {
   background: rgba(0, 0, 0, 0.46);
 }
 

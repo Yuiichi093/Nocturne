@@ -328,6 +328,11 @@ function register(app, db) {
   function collectImageLinks(data) {
     const links = [];
     const push = (value) => {
+      if (Array.isArray(value)) {
+        value.forEach(push);
+        return;
+      }
+
       const text = cleanText(value);
       if (text && /^https?:\/\//i.test(text)) links.push(text);
     };
@@ -346,6 +351,22 @@ function register(app, db) {
 
     push(data && data.image_url);
     push(data && data.url);
+
+    // 有的中转把图放在 data.images / data.image_urls / data.urls 里
+    if (data && data.data && typeof data.data === 'object' && !Array.isArray(data.data)) {
+      const box = data.data;
+      push(box.image_url);
+      push(box.url);
+      push(box.image);
+      push(box.images);
+      push(box.image_urls);
+      push(box.urls);
+      push(box.output_images);
+    }
+
+    if (Array.isArray(data && data.images)) data.images.forEach(push);
+    if (Array.isArray(data && data.image_urls)) data.image_urls.forEach(push);
+    if (Array.isArray(data && data.urls)) data.urls.forEach(push);
 
     // 魔搭实际返回：output_images: ["https://..."]，input.outputs 是空对象
     if (Array.isArray(data && data.output_images)) {
@@ -745,10 +766,24 @@ function register(app, db) {
           try { data = JSON.parse(text); } catch (e) {}
 
           const first = data && data.data && data.data[0];
+          const links = data ? collectImageLinks(data) : [];
 
           if (first && first.url) {
             const imageResponse = await fetch(first.url);
             const buffer = Buffer.from(await imageResponse.arrayBuffer());
+            return { url: saveImage(buffer, '.png') };
+          }
+
+          if (!first && links.length) {
+            const link = links[0];
+
+            if (link.startsWith('data:')) {
+              return { url: saveImage(Buffer.from(link.slice(link.indexOf(',') + 1), 'base64'), '.png') };
+            }
+
+            const imageResponse = await fetch(link);
+            const buffer = Buffer.from(await imageResponse.arrayBuffer());
+            if (!buffer.length) throw new Error('图下载回来是空的');
             return { url: saveImage(buffer, '.png') };
           }
 
@@ -934,7 +969,9 @@ function register(app, db) {
                 data = JSON.parse(text);
               } catch (e) {}
 
-              const first = data && data.data && data.data[0];
+              const rows = data && Array.isArray(data.data) ? data.data : [];
+              const first = rows.find((row) => row && (row.b64_json || row.url)) || rows[0] || null;
+              const links = data ? collectImageLinks(data) : [];
 
               if (first && first.b64_json) {
                 return { url: saveImage(Buffer.from(first.b64_json, 'base64'), '.png') };
@@ -943,6 +980,19 @@ function register(app, db) {
               if (first && first.url) {
                 const imageResponse = await fetch(first.url);
                 const buffer = Buffer.from(await imageResponse.arrayBuffer());
+                return { url: saveImage(buffer, '.png') };
+              }
+
+              if (!first && links.length) {
+                const link = links[0];
+
+                if (link.startsWith('data:')) {
+                  return { url: saveImage(Buffer.from(link.slice(link.indexOf(',') + 1), 'base64'), '.png') };
+                }
+
+                const imageResponse = await fetch(link);
+                const buffer = Buffer.from(await imageResponse.arrayBuffer());
+                if (!buffer.length) throw new Error('图下载回来是空的');
                 return { url: saveImage(buffer, '.png') };
               }
 
@@ -1032,14 +1082,15 @@ function register(app, db) {
         } catch (e) {}
 
         const first = data && data.data && data.data[0];
+        const links = data ? collectImageLinks(data) : [];
         const taskId = cleanText(data && (data.task_id || (data.data && data.data.task_id)));
-        const apiError = first ? '' : imageApiError(data);
+        const apiError = (first || links.length) ? '' : imageApiError(data);
 
         if (apiError) {
           throw new Error(apiError);
         }
 
-        if (!first && !taskId) {
+        if (!first && !links.length && !taskId) {
           throw new Error('返回里没有图片数据：' + text.slice(0, 200));
         }
 
@@ -1052,6 +1103,8 @@ function register(app, db) {
 
         if (first) {
           lines.push('生图：可用（' + (first.url ? '返回图片链接' : '返回 base64') + '）');
+        } else if (links.length) {
+          lines.push('生图：可用（返回图片链接）');
         }
         break;
       } catch (error) {
@@ -1114,8 +1167,9 @@ function register(app, db) {
           } catch (e) {}
 
           const first = data && data.data && data.data[0];
+          const links = data ? collectImageLinks(data) : [];
 
-          if (first) {
+          if (first || links.length) {
             editAnswer = '参考图：可用（/images/edits 能接图改图）';
             break;
           }
@@ -1203,10 +1257,12 @@ function register(app, db) {
             data = JSON.parse(text);
           } catch (e) {}
 
-          const first = data && data.data && data.data[0];
+          const rows = data && Array.isArray(data.data) ? data.data : [];
+          const first = rows.find((row) => row && (row.b64_json || row.url)) || rows[0] || null;
+          const links = data ? collectImageLinks(data) : [];
 
           // 魔搭这类平台即使失败也回 200，错误写在 errors.message 里
-          const apiError = first ? '' : imageApiError(data);
+          const apiError = (first || links.length) ? '' : imageApiError(data);
 
           if (apiError) {
             throw new Error(apiError);
@@ -1214,12 +1270,37 @@ function register(app, db) {
 
           const taskId = cleanText(data && (data.task_id || (data.data && data.data.task_id)));
 
-          if (!first && taskId) {
+          if (!first && !links.length && taskId) {
             return await pollAsyncImage(modelRow, headers, taskId);
           }
 
+          // 有的平台把图放在 data.images / output_images / image_url 里，
+          // 不是标准的 data[0].url；先按这些字段认出来，别一上来就说「没有图片」
+          if (!first && links.length) {
+            const link = links[0];
+
+            if (link.startsWith('data:')) {
+              return saveImage(
+                Buffer.from(link.slice(link.indexOf(',') + 1), 'base64'),
+                '.png'
+              );
+            }
+
+            const imageResponse = await fetch(link);
+            const buffer = Buffer.from(await imageResponse.arrayBuffer());
+
+            if (!buffer.length) {
+              throw new Error('图下载回来是空的：' + String(link).slice(0, 120));
+            }
+
+            return saveImage(buffer, '.png');
+          }
+
           if (!first) {
-            throw new Error('生图接口返回里没有图片');
+            const brief = cleanText(text).slice(0, 160);
+            throw new Error('生图接口返回里没有图片' +
+              (brief ? '：' + brief : '（接口回 200，但 data 是空的）') +
+              '。可以到「模型设置」里点测试看接口原话');
           }
 
           if (first.b64_json) {
@@ -1344,6 +1425,23 @@ function register(app, db) {
         } catch (e) {
           referenceError = 'NAI 原生参考图没走通：' +
             String((e && e.message) || '').slice(0, 160);
+        }
+
+        // NAI 原生带图失败（常见于中转不支持 /ai/generate-image 或参数被拒）：
+        // 改走通用的 /images/edits 带图，别直接掉到纯文字
+        try {
+          const result = await requestImageWithReference(
+            modelRow,
+            inputPrompt,
+            size,
+            refs,
+            !modelRow.single_image
+          );
+
+          return res.json({ ok: true, url: result.url, with_reference: true });
+        } catch (e) {
+          referenceError += '；通用带图也没走通：' +
+            String((e && e.message) || '').slice(0, 120);
         }
       }
 
