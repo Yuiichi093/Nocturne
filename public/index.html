@@ -118,27 +118,12 @@
       overflow: visible;
     }
 
-    .home-bg,
-    .home-overlay { border-radius: inherit; }
-
-    /* 压暗和模糊交给 glass.css 的遮罩组，这里只保证它铺满首页 */
     .home-overlay {
       position: absolute;
       inset: 0;
+      border-radius: inherit;
       pointer-events: none;
     }
-
-    .home-bg {
-      position: absolute;
-      inset: 0;
-      background-color: #e6e6e4;
-      background-image: var(--home-bg, none);
-      background-size: cover;
-      background-position: center var(--home-bg-y, 50%);
-      background-repeat: no-repeat;
-    }
-
-    html[data-theme="dark"] .home-bg { background-color: #141414; }
 
     .home-content {
       position: relative;
@@ -669,7 +654,6 @@
 
     <main>
       <section class="page active home-page" data-page="home">
-        <div class="home-bg"></div>
         <div class="home-overlay"></div>
 
         <div class="home-content">
@@ -827,14 +811,7 @@
               <input class="ui-switch" id="themeToggle" type="checkbox">
             </label>
 
-            <button class="setting-row" id="uploadBgBtn" type="button">
-              <svg class="ui-icon setting-row-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-image"></use></svg>
-              <span class="setting-row-copy">
-                <span class="setting-row-label">主页背景</span>
-                <span class="setting-row-hint">只换首页那张图</span>
-              </span>
-            </button>
-
+            <!-- 主页背景：已移除（与全站背景叠在一起不融合） -->
             <button class="setting-row" id="uploadAvatarBtn" type="button">
               <svg class="ui-icon setting-row-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-upload"></use></svg>
               <span class="setting-row-copy">
@@ -865,7 +842,6 @@
             </label>
           </div>
 
-          <input id="bgInput" type="file" accept="image/*" hidden>
           <input id="avatarInput" type="file" accept="image/*" hidden>
           <input id="appBgInput" type="file" accept="image/*" hidden>
         </div>

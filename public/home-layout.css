@@ -1,9 +1,5 @@
 /* 首页布局模式：长按卡片进入，拖动换顺序 */
 
-.home-bg {
-  background-position: center var(--home-bg-y, 50%);
-}
-
 body.layout-mode .home-page {
   touch-action: none;
 }

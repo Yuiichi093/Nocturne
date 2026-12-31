@@ -2266,10 +2266,16 @@
 
   $('fabDraw').addEventListener('click', openDrawSheet);
 
-  // 剧场背景：整页一张图，可以调压暗程度。存 /api/settings/ui 里
+  // 剧场背景：整页一张图，可以调压暗程度。存 /api/settings/ui 里。
+  // 这个接口跟 glass-bg.js 的「全站背景」是同一个请求：
+  // 以前两边各自 await 后各写一遍 body 的背景，谁后回来谁生效，
+  // 首页/剧场来回切就会有一帧两套背景互相覆盖。现在合并成一次拉取，
+  // 由这里同时决定剧场背景、全站背景和压暗值。
   async function applyTheaterBg() {
     let bg = '';
     let dim = 30;
+    let appBg = '';
+    let appDim = 30;
 
     try {
       const response = await fetch('/api/settings/ui');
@@ -2278,9 +2284,17 @@
       bg = settings.theater_bg || '';
       dim = Number(settings.theater_bg_dim);
       if (!Number.isFinite(dim)) dim = 30;
+      appBg = settings.app_bg || '';
+      appDim = Number(settings.app_bg_dim);
+      if (!Number.isFinite(appDim)) appDim = 30;
     } catch (error) {}
 
     const root = document.documentElement;
+
+    // 先让 glass-bg.js 把全站背景铺好，它负责 html 和 body 的底色
+    if (window.__nocturneAppBg && window.__nocturneAppBg.apply) {
+      window.__nocturneAppBg.apply(appBg, appDim);
+    }
 
     if (bg) {
       document.body.style.setProperty('--theater-bg', 'url("' + bg + '")');
@@ -2306,15 +2320,14 @@
       document.body.classList.remove('theater-bg-on');
       document.body.style.removeProperty('--theater-bg-dim');
       root.classList.remove('theater-bg-on');
-      document.body.style.removeProperty('background-image');
-      document.body.style.removeProperty('background-size');
-      document.body.style.removeProperty('background-position');
-      document.body.style.removeProperty('background-repeat');
-      document.body.style.removeProperty('background-attachment');
-      if (window.__nocturneAppBg && window.__nocturneAppBg.apply) {
-        window.__nocturneAppBg.apply(window.__nocturneAppBg.bg || '', window.__nocturneAppBg.dim);
-      } else {
-        root.style.removeProperty('background');
+      // 没设剧场背景时，如果设了全站背景，body 图由上面那次 apply 铺；
+      // 如果都没有，body 交给 CSS 的 var(--bg) 纯色兜底
+      if (!appBg) {
+        document.body.style.removeProperty('background-image');
+        document.body.style.removeProperty('background-size');
+        document.body.style.removeProperty('background-position');
+        document.body.style.removeProperty('background-repeat');
+        document.body.style.removeProperty('background-attachment');
       }
     }
   }

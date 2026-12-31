@@ -4,8 +4,7 @@
     handle: '@your_handle',
     bio: '在这里写一句你的签名。',
     location: 'Saudade',
-    avatar: '',
-    bg: ''
+    avatar: ''
   };
 
   function $(id) {
@@ -72,15 +71,6 @@
       const el = $(id);
       if (el) el.value = inputs[id];
     });
-
-    if (currentProfile.bg) {
-      document.documentElement.style.setProperty(
-        '--home-bg',
-        'url("' + currentProfile.bg + '")'
-      );
-    } else {
-      document.documentElement.style.removeProperty('--home-bg');
-    }
   }
 
   async function loadProfile() {
@@ -142,8 +132,7 @@
           handle: $('inputHandle') ? $('inputHandle').value.trim() : currentProfile.handle,
           bio: $('inputBio') ? $('inputBio').value.trim() : currentProfile.bio,
           location: $('inputLocation') ? $('inputLocation').value.trim() : currentProfile.location,
-          avatar: currentProfile.avatar,
-          bg: currentProfile.bg
+          avatar: currentProfile.avatar
         };
 
         try {
@@ -155,31 +144,6 @@
           alert('保存失败：' + error.message);
           clone.textContent = '保存资料';
         }
-      });
-    }
-
-    const bgBtn = $('uploadBgBtn');
-    const bgInput = $('bgInput');
-    if (bgBtn && bgInput) {
-      const newBtn = bgBtn.cloneNode(true);
-      const newInput = bgInput.cloneNode(true);
-      bgBtn.replaceWith(newBtn);
-      bgInput.replaceWith(newInput);
-
-      newBtn.addEventListener('click', () => newInput.click());
-
-      newInput.addEventListener('change', async () => {
-        const file = newInput.files && newInput.files[0];
-        if (!file) return;
-
-        try {
-          const url = await uploadImage(file, null);
-          await saveProfile(Object.assign({}, currentProfile, { bg: url }));
-        } catch (error) {
-          alert('上传背景失败：' + error.message);
-        }
-
-        newInput.value = '';
       });
     }
 

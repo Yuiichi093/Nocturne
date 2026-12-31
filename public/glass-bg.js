@@ -290,6 +290,104 @@
     if (slider) slider.value = String(value);
   }
 
+  // 本地缓存：进新页面时先从缓存把字体、字号、粗细铺上，
+  // 不等 /api/settings/ui 回来，避免刚进剧场/切回首页时先闪一帧系统字体。
+  function rememberType(settings) {
+    try {
+      localStorage.setItem('nocturne-type-cache', JSON.stringify({
+        font: settings.app_font || 'system',
+        size: settings.app_font_size,
+        weight: settings.app_font_weight
+      }));
+    } catch (e) {}
+  }
+
+  function applyType(name, size, weight) {
+    var root = document.documentElement;
+    var font = name || 'system';
+    var stack = FONT_STACKS[font] || '';
+
+    if (stack) {
+      root.style.setProperty('--app-font', stack);
+    } else {
+      root.style.removeProperty('--app-font');
+    }
+
+    if (font === 'serif' || font === 'noto-serif') {
+      root.style.setProperty('--app-font-tracking', '0.02em');
+    } else if (font === 'mono') {
+      root.style.setProperty('--app-font-tracking', '0.01em');
+    } else {
+      root.style.removeProperty('--app-font-tracking');
+    }
+    root.setAttribute('data-app-font', font);
+
+    var sizeValue = Number(size);
+    if (!isFinite(sizeValue) || sizeValue <= 0) sizeValue = 100;
+    root.style.setProperty('--font-scale', String(sizeValue / 100));
+    root.setAttribute('data-app-font-size', String(sizeValue));
+
+    var weightValue = Number(weight);
+    if (!isFinite(weightValue) || weightValue < 0) weightValue = 0;
+    if (weightValue > 60) weightValue = 60;
+    if (weightValue > 0) {
+      root.style.setProperty('--app-font-stroke', String(weightValue / 100) + 'px');
+    } else {
+      root.style.removeProperty('--app-font-stroke');
+    }
+    root.setAttribute('data-app-font-weight', String(weightValue));
+
+    var fontSelect = document.getElementById('appFont');
+    if (fontSelect && fontSelect.value !== font) fontSelect.value = font;
+    var sizeSlider = document.getElementById('appFontSize');
+    if (sizeSlider && Number(sizeSlider.value) !== sizeValue) {
+      sizeSlider.value = String(sizeValue);
+    }
+    var weightSlider = document.getElementById('appFontWeight');
+    if (weightSlider && Number(weightSlider.value) !== weightValue) {
+      weightSlider.value = String(weightValue);
+    }
+  }
+
+  function unfreezeType() {
+    var root = document.documentElement;
+    if (root.getAttribute('data-app-font-frozen') !== 'on') return;
+    root.removeAttribute('data-app-font-frozen');
+  }
+
+  function waitForFontsAndUnfreeze() {
+    var root = document.documentElement;
+    if (root.getAttribute('data-app-font-frozen') !== 'on') return;
+    var font = root.getAttribute('data-app-font') || '';
+    if (font === 'system' || !document.fonts || !document.fonts.ready) {
+      window.setTimeout(unfreezeType, 120);
+      return;
+    }
+    var timer = window.setTimeout(unfreezeType, 1500);
+    document.fonts.ready.then(function () {
+      window.clearTimeout(timer);
+      unfreezeType();
+    }).catch(function () {
+      window.clearTimeout(timer);
+      unfreezeType();
+    });
+  }
+
+  function applyCachedType() {
+    try {
+      var cached = JSON.parse(localStorage.getItem('nocturne-type-cache') || 'null');
+      if (!cached) return;
+      var root = document.documentElement;
+      if (cached.font && cached.font !== 'system') {
+        root.setAttribute('data-app-font-frozen', 'on');
+      }
+      applyType(cached.font, cached.size, cached.weight);
+      if (cached.font && cached.font !== 'system') {
+        waitForFontsAndUnfreeze();
+      }
+    } catch (e) {}
+  }
+
   function load() {
     fetch('/api/settings/ui')
       .then(function (response) { return response.json(); })
@@ -297,11 +395,16 @@
         var settings = (data && data.settings) || {};
         var bg = settings.app_bg || '';
         var dim = normalizeDim(settings.app_bg_dim);
-        // apply() 里会同步写缓存和 window.__nocturneAppBg，不用再重复一遍
-        apply(bg, dim);
-        applyFont(settings.app_font || 'system');
-        applySize(settings.app_font_size);
-        applyWeight(settings.app_font_weight);
+        rememberType(settings);
+        // apply() 里会同步写缓存和 window.__nocturneAppBg，不用再重复一遍；
+        // 剧场页由 theater-play.js 统一写 body 背景（可能盖着剧场图），
+        // 这里只更新 html 层，别把剧场那张图冲掉
+        if (document.documentElement.classList.contains('theater-bg-on')) {
+          applyRoot(bg, dim);
+        } else {
+          apply(bg, dim);
+        }
+        applyType(settings.app_font, settings.app_font_size, settings.app_font_weight);
         var fontSelect = document.getElementById('appFont');
         if (fontSelect) fontSelect.value = settings.app_font || 'system';
       })
@@ -324,6 +427,11 @@
       });
       sizeSlider.addEventListener('change', function () {
         applySize(sizeSlider.value);
+        applyType(
+          (document.getElementById('appFont') && document.getElementById('appFont').value) || 'system',
+          sizeSlider.value,
+          (document.getElementById('appFontWeight') && document.getElementById('appFontWeight').value) || 0
+        );
         fetch('/api/settings/ui', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -339,6 +447,11 @@
       });
       weightSlider.addEventListener('change', function () {
         applyWeight(weightSlider.value);
+        applyType(
+          (document.getElementById('appFont') && document.getElementById('appFont').value) || 'system',
+          (document.getElementById('appFontSize') && document.getElementById('appFontSize').value) || 100,
+          weightSlider.value
+        );
         fetch('/api/settings/ui', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -352,6 +465,11 @@
       fontSelect.addEventListener('change', function () {
         var name = fontSelect.value || 'system';
         applyFont(name);
+        applyType(
+          name,
+          (document.getElementById('appFontSize') && document.getElementById('appFontSize').value) || 100,
+          (document.getElementById('appFontWeight') && document.getElementById('appFontWeight').value) || 0
+        );
         fetch('/api/settings/ui', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -471,6 +589,7 @@
   // 不等 body：head 里一执行就先铺到 html 上，第一帧就带图、带毛玻璃规则；
   // body 出现后再补一次内联背景。
   function earlyApply() {
+    applyCachedType();
     applyCachedBg();
 
     if (document.body) return;

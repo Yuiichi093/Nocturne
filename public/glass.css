@@ -367,6 +367,11 @@ html[data-theme="dark"].app-bg-on .message-row.character .bubble {
 html[data-app-font] body {
   letter-spacing: var(--app-font-tracking, normal);
 }
+
+/* 字体缓存首帧：字体还没确定时先压住透明度，避免先画备用字体再切换 */
+html[data-app-font-frozen="on"] body {
+  opacity: 0.001;
+}
 /* 字号缩放 + 文字加粗：字号走 --font-scale（各页面的 px 字号都乘它），
    加粗走 text-stroke（手机上没有别的办法让字真的变粗） */
 html[data-app-font-size] body,
