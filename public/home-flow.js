@@ -93,7 +93,9 @@
     deleteBtn.className = 'home-flow-delete';
     deleteBtn.type = 'button';
     deleteBtn.dataset.deleteImage = item.id;
-    deleteBtn.textContent = '×';
+    deleteBtn.setAttribute('aria-label', '删除这张图片');
+    deleteBtn.innerHTML =
+      '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-close"></use></svg>';
 
     el.appendChild(img);
     el.appendChild(deleteBtn);
@@ -142,9 +144,15 @@
     banner = document.createElement('div');
     banner.className = 'layout-banner';
     banner.innerHTML = `
-      <span>布局模式：拖动换顺序</span>
-      <button id="flowAddImageBtn" type="button">添加图片</button>
-      <button class="primary" id="flowDoneBtn" type="button">完成</button>
+      <span class="layout-banner-text">拖动调整顺序</span>
+      <button id="flowAddImageBtn" type="button">
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-plus"></use></svg>
+        添加图片
+      </button>
+      <button class="primary" id="flowDoneBtn" type="button">
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-check"></use></svg>
+        完成
+      </button>
     `;
 
     document.body.appendChild(banner);

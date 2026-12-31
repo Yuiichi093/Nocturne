@@ -1,6 +1,8 @@
 (function () {
   const notificationsEl = document.getElementById('homeNotifications');
   const memoEl = document.getElementById('homeMemoList');
+  const noticeCountEl = document.getElementById('homeNoticeCount');
+  const memoCountEl = document.getElementById('homeMemoCount');
 
   if (!notificationsEl || !memoEl) return;
 
@@ -50,6 +52,11 @@
         <span contenteditable="true" data-memo-text="${index}">${escapeHtml(task.text)}</span>
       </div>
     `).join('');
+
+    if (memoCountEl) {
+      const done = tasks.filter((task) => task.done).length;
+      memoCountEl.textContent = done + ' / ' + tasks.length;
+    }
   }
 
   memoEl.addEventListener('focusout', (event) => {
@@ -129,21 +136,25 @@
         });
       }
 
+      if (noticeCountEl) {
+        noticeCountEl.textContent = items.length + ' 条';
+      }
+
       if (!items.length) {
         notificationsEl.innerHTML =
-          '<div class="home-empty">暂无通知。</div>';
+          '<div class="home-empty">暂无动态。</div>';
         return;
       }
 
       notificationsEl.innerHTML = items.slice(0, 3).map((item) => `
         <div class="home-note-item">
-          <span class="home-note-dot"></span>
           <span><strong>${escapeHtml(item.title)}</strong> · ${escapeHtml(item.text)}</span>
         </div>
       `).join('');
     } catch (error) {
+      if (noticeCountEl) noticeCountEl.textContent = '—';
       notificationsEl.innerHTML =
-        '<div class="home-empty">通知加载失败。</div>';
+        '<div class="home-empty">动态加载失败。</div>';
     }
   }
 

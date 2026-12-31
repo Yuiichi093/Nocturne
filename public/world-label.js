@@ -25,7 +25,17 @@
     .then((response) => (response.ok ? response.json() : null))
     .then((world) => {
       if (world && world.name) {
-        el.textContent = world.name + ' ›';
+        el.textContent = world.name;
+
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        icon.setAttribute('class', 'ui-icon world-label-icon');
+        icon.setAttribute('viewBox', '0 0 24 24');
+        icon.setAttribute('aria-hidden', 'true');
+
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        use.setAttribute('href', '/icons.svg#i-chevron-right');
+        icon.appendChild(use);
+        el.appendChild(icon);
       }
     })
     .catch(() => {});

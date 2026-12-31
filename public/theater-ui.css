@@ -64,7 +64,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font);
-  font-size: calc(15px * var(--font-scale, 1));
+  font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -100,9 +100,9 @@ header {
 header h1 {
   flex: 1;
   margin: 0;
-  font-size: calc(32px * var(--font-scale, 1));
-  font-weight: 700;
-  letter-spacing: -0.022em;
+  font-size: var(--fs-xl, calc(28px * var(--font-scale, 1)));
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.2;
 }
 
@@ -117,7 +117,7 @@ header h1 {
   border-radius: 50%;
   background: var(--fill);
   color: var(--ink);
-  font-size: calc(18px * var(--font-scale, 1));
+  font-size: var(--fs-lg, calc(20px * var(--font-scale, 1)));
   line-height: 1;
 }
 
@@ -126,7 +126,7 @@ header h1 {
 .section-label {
   margin: 26px 4px 10px;
   color: var(--muted);
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   font-weight: 500;
   letter-spacing: 0.01em;
 }
@@ -134,7 +134,7 @@ header h1 {
 .tip {
   margin: 6px 4px 0;
   color: var(--muted);
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   line-height: 1.7;
 }
 
@@ -144,7 +144,7 @@ header h1 {
   background: var(--card);
   box-shadow: var(--shadow-card);
   color: var(--muted);
-  font-size: calc(14px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   line-height: 1.8;
   text-align: center;
 }
@@ -171,7 +171,7 @@ header h1 {
   border-radius: var(--r-btn);
   background: var(--fill);
   color: var(--ink);
-  font-size: calc(16px * var(--font-scale, 1));
+  font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
   font-weight: 590;
   letter-spacing: -0.01em;
 }
@@ -195,7 +195,7 @@ header h1 {
 .btn.small {
   min-height: 38px;
   padding: 0 14px;
-  font-size: calc(14px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   font-weight: 500;
 }
 
@@ -214,7 +214,7 @@ header h1 {
 .field label {
   margin-left: 4px;
   color: var(--muted);
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   font-weight: 500;
 }
 
@@ -228,7 +228,7 @@ header h1 {
   background: var(--field-bg);
   color: var(--ink);
   font-family: inherit;
-  font-size: calc(16px * var(--font-scale, 1));
+  font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
   line-height: 1.6;
   outline: none;
   appearance: none;
@@ -248,13 +248,13 @@ header h1 {
 .field input:focus,
 .field textarea:focus,
 .field select:focus {
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.18);
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 
 #status {
   margin-top: 12px;
   color: var(--muted);
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
 }
 
 /* ---------- 底部弹层 ---------- */
@@ -325,22 +325,22 @@ header h1 {
 .sheet h2,
 .picker-sheet h2 {
   margin: 0 0 6px;
-  font-size: calc(22px * var(--font-scale, 1));
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: var(--fs-lg, calc(20px * var(--font-scale, 1)));
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .sheet-tip {
   margin: 0 0 16px;
   color: var(--muted);
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   line-height: 1.7;
 }
 
 .sheet-content {
   margin-bottom: 16px;
   color: var(--ink-soft);
-  font-size: calc(14px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   line-height: 1.85;
   white-space: pre-wrap;
 }
@@ -354,7 +354,7 @@ header h1 {
   background: var(--field-bg);
   color: var(--ink);
   font-family: inherit;
-  font-size: calc(16px * var(--font-scale, 1));
+  font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
   line-height: 1.7;
   outline: none;
   resize: vertical;
@@ -375,7 +375,7 @@ header h1 {
   border-radius: var(--r-btn);
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: calc(16px * var(--font-scale, 1));
+  font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
   font-weight: 590;
 }
 
@@ -406,10 +406,14 @@ header h1 {
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: calc(30px * var(--font-scale, 1));
-  font-weight: 300;
   line-height: 1;
   box-shadow: var(--shadow-float);
+}
+
+.fab .ui-icon {
+  width: 24px;
+  height: 24px;
+  vertical-align: 0;
 }
 
 /* 弹窗底部按钮（沿用 .modal-actions 结构） */
@@ -421,7 +425,7 @@ header h1 {
   border-radius: var(--r-btn);
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: calc(16px * var(--font-scale, 1));
+  font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
   font-weight: 590;
 }
 

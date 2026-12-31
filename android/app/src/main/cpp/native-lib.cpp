@@ -6,7 +6,7 @@
 // libuv 要求 argv 是一段连续内存，所以先把 Java 传来的参数拷进一个 buffer
 extern "C" jint JNICALL
 Java_com_huaxueyi_rolephone_MainActivity_startNodeWithArguments(
-        JNIEnv *env, jobject /* this */, jobjectArray arguments) {
+        JNIEnv *env, jclass /* 静态方法的类对象 */, jobjectArray arguments) {
 
     jsize argument_count = env->GetArrayLength(arguments);
 

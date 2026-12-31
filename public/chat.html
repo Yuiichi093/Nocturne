@@ -8,15 +8,16 @@
   <link rel="stylesheet" href="/chat.css">
   <link rel="stylesheet" href="/glass.css">
   <script src="/glass-bg.js"></script>
+  <link rel="stylesheet" href="/ui-chrome.css">
 </head>
 <body>
   <header class="chat-header">
-    <button class="back-btn" id="backBtn" type="button">‹</button>
+    <button class="back-btn ui-back" id="backBtn" type="button" aria-label="返回上一页"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-arrow-left"></use></svg></button>
     <div class="header-title" id="headerTitle">
       <h1 id="chatName">加载中...</h1>
       <p id="headerSub">未绑定用户人设</p>
     </div>
-    <button class="more-btn" id="moreBtn" type="button">⋯</button>
+    <button class="more-btn ui-back" id="moreBtn" type="button" aria-label="更多" title="更多"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-more"></use></svg></button>
   </header>
 
   <main class="messages" id="messages"></main>
@@ -28,7 +29,7 @@
         id="plusBtn"
         type="button"
         aria-label="更多功能"
-      >＋</button>
+      ><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-plus"></use></svg></button>
 
       <input id="messageInput" placeholder="输入消息" autocomplete="off">
 
@@ -37,7 +38,7 @@
         id="stickerBtn"
         type="button"
         aria-label="表情包"
-      >☺</button>
+      ><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-smile"></use></svg></button>
 
       <button type="submit">发送</button>
     </div>
@@ -90,7 +91,7 @@
       </span>
       <span class="naiq-open">调试</span>
     </button>
-    <button class="menu-btn" id="imageGenerateBtn" type="button">画一张并发送</button>
+    <button class="menu-btn primary" id="imageGenerateBtn" type="button">画一张并发送</button>
     <button class="menu-btn ghost" data-chat-close type="button">取消</button>
   </div>
 
@@ -124,7 +125,7 @@
 
     <div class="row">
       <span>显示 token / 命中</span>
-      <input id="showMetaToggle" type="checkbox">
+      <input id="showMetaToggle" type="checkbox" class="ui-switch">
     </div>
 
     <div class="field">
@@ -140,7 +141,7 @@
 
       <div class="row lean-row">
         <span>省 token 模式</span>
-        <input id="leanModeToggle" type="checkbox">
+        <input id="leanModeToggle" type="checkbox" class="ui-switch">
       </div>
       <p class="lean-hint" id="leanModeHint" hidden>少发一次补问请求，长回复省一点。</p>
 

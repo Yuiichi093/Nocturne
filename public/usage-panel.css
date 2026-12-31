@@ -1,23 +1,30 @@
 /* 用量卡片（public/index.html「我的」页面）。只借现有变量，不引新配色。 */
 
+/* glass.css 把 .usage-card 归进 16px 圆角的那一组，这里按「我的」页的卡片圆角覆盖 */
+.settings-card.usage-card {
+  border-radius: var(--radius-card, 26px);
+}
+
 .usage-card .usage-amount {
   margin: 0;
-  font-size: calc(26px * var(--font-scale, 1));
+  font-size: var(--fs-xl, calc(28px * var(--font-scale, 1)));
   font-weight: 600;
-  letter-spacing: -.02em;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .usage-card .usage-sub {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
   line-height: 1.6;
+  font-variant-numeric: tabular-nums;
 }
 
 .usage-range {
   display: flex;
-  gap: 6px;
-  margin: 14px 0 12px;
+  gap: 8px;
+  margin: 16px 0;
 }
 
 .usage-chip {
@@ -28,7 +35,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: calc(12px * var(--font-scale, 1));
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
   line-height: 1.4;
 }
 
@@ -36,65 +43,106 @@
   border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .usage-chip:disabled {
   opacity: .55;
 }
 
+/* 来源 / 次数 / 金额：三列对齐，数字右对齐 */
 .usage-sources {
-  display: grid;
-  gap: 6px;
   min-height: 0;
 }
 
+.usage-source-head,
 .usage-source-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 16px;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--muted);
-  font-size: calc(12px * var(--font-scale, 1));
-  line-height: 1.6;
 }
 
-.usage-source-row strong {
+.usage-source-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
+}
+
+.usage-source-head span:nth-child(2),
+.usage-source-head span:nth-child(3),
+.usage-source-calls,
+.usage-source-cost {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-source-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+  line-height: 1.5;
+}
+
+.usage-source-name {
+  min-width: 0;
   color: var(--ink);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
-.usage-source-row .usage-source-meta {
-  white-space: nowrap;
+.usage-source-calls {
+  color: var(--muted);
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+}
+
+.usage-source-cost {
+  color: var(--ink);
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
 }
 
 .usage-empty {
   margin: 0;
+  padding: 8px 0;
   color: var(--muted);
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
   line-height: 1.6;
 }
 
+/* 明细展开：整行可点的文字按钮 + 箭头，不再套一层按钮边框 */
 .usage-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   width: 100%;
-  margin-top: 14px;
-  padding: 11px 12px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
+  margin-top: 8px;
+  padding: 8px 0;
+  border: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: calc(12px * var(--font-scale, 1));
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+  line-height: 1.4;
 }
 
 .usage-more[aria-expanded="true"] {
   color: var(--ink);
 }
 
+.usage-more-icon {
+  transition: transform .18s ease;
+}
+
+.usage-more[aria-expanded="true"] .usage-more-icon {
+  transform: rotate(180deg);
+}
+
 .usage-logs {
-  margin-top: 10px;
   display: grid;
-  gap: 8px;
+  margin-top: 4px;
 }
 
 .usage-logs[hidden] {
@@ -104,33 +152,47 @@
 .usage-log-row {
   display: grid;
   gap: 2px;
-  padding: 9px 11px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  font-size: calc(11px * var(--font-scale, 1));
+  padding: 10px 0;
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
   line-height: 1.6;
+}
+
+.usage-log-row + .usage-log-row {
+  border-top: 1px solid var(--line);
 }
 
 .usage-log-top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   color: var(--ink);
 }
 
-.usage-log-top .usage-log-source {
+.usage-log-source {
+  min-width: 0;
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.usage-log-cost {
+  flex: none;
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .usage-log-meta {
   color: var(--muted);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .usage-error {
   margin: 12px 0 0;
   color: var(--muted);
-  font-size: calc(12px * var(--font-scale, 1));
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
   line-height: 1.6;
 }
 
@@ -139,5 +201,9 @@
 }
 
 .usage-retry {
-  margin-top: 10px;
+  margin-top: 8px;
+}
+
+.usage-retry[hidden] {
+  display: none;
 }

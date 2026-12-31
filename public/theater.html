@@ -35,7 +35,7 @@
 
     .script-card h2 {
       margin: 0 0 4px;
-      font-size: calc(20px * var(--font-scale, 1));
+      font-size: var(--fs-lg, calc(20px * var(--font-scale, 1)));
       font-weight: 650;
       letter-spacing: -0.015em;
     }
@@ -43,13 +43,13 @@
     .script-card .sub {
       margin: 0 0 14px;
       color: var(--muted);
-      font-size: calc(13px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
     }
 
     .script-card .premise {
       margin: 0 0 20px;
       color: var(--ink-soft);
-      font-size: calc(14px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       line-height: 1.78;
       /* 只留 3 行预览，太长的背景不再占满整屏 */
       display: -webkit-box;
@@ -71,7 +71,7 @@
       border-radius: 14px;
       background: var(--accent);
       color: var(--accent-ink);
-      font-size: calc(15px * var(--font-scale, 1));
+      font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
       font-weight: 590;
     }
 
@@ -93,7 +93,7 @@
       border: 0;
       background: none;
       color: var(--muted);
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
       text-align: left;
       text-decoration: underline;
       text-underline-offset: 3px;
@@ -102,7 +102,7 @@
     .recover-hint {
       margin: -4px 0 12px;
       color: var(--muted);
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
       line-height: 1.6;
     }
 
@@ -127,14 +127,14 @@
     }
 
     .recover-row .recover-title {
-      font-size: calc(14px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       font-weight: 600;
     }
 
     .recover-row .recover-sub {
       margin-top: 4px;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .script-actions .danger {
@@ -145,20 +145,23 @@
     .recover-row:disabled {
       opacity: 0.5;
     }
+  
+.recover-sub { font-variant-numeric: tabular-nums; }
   </style>
   <link rel="stylesheet" href="/glass.css">
   <script src="/glass-bg.js"></script>
+  <link rel="stylesheet" href="/ui-chrome.css">
 </head>
 <body>
   <header>
-    <button class="back" onclick="nocturneBack()" type="button">‹</button>
+    <button class="back ui-back" onclick="nocturneBack()" type="button" aria-label="返回上一页"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-arrow-left"></use></svg></button>
     <h1>剧场</h1>
   </header>
 
   <div class="script-list" id="scriptList">加载中...</div>
   <button class="recover-link" id="recoverBtn" type="button">删掉的剧情？从自动备份里找回</button>
 
-  <button class="fab" id="addBtn" type="button">+</button>
+  <button class="fab" id="addBtn" type="button" aria-label="新建剧情" title="新建剧情"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-plus"></use></svg></button>
 
   <div class="modal-backdrop" id="recoverBackdrop">
     <div class="modal">
@@ -279,8 +282,12 @@
       const date = new Date(value || 0);
       if (!date.getTime()) return '';
       const pad = (n) => String(n).padStart(2, '0');
-      return (date.getMonth() + 1) + '月' + date.getDate() + '日 ' +
-        pad(date.getHours()) + ':' + pad(date.getMinutes());
+      const md = pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+      const prefix = date.getFullYear() === new Date().getFullYear()
+        ? md
+        : date.getFullYear() + '-' + md;
+
+      return prefix + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
     }
 
     async function openRecover() {

@@ -38,11 +38,8 @@
   function formatTime(value) {
     const date = parseDate(value);
     if (!date) return '';
-    return date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
+    return String(date.getHours()).padStart(2, '0') + ':' +
+      String(date.getMinutes()).padStart(2, '0');
   }
 
   function getLastCharacterBubble() {
@@ -125,10 +122,10 @@
       nav.type = 'button';
       nav.className = 'variant-nav';
       nav.innerHTML = `
-        <span class="variant-arrow">‹</span>
+        <span class="variant-arrow"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg></span>
         <span>${escapeHtml(formatTime(data.current.created_at))}</span>
         <span>${total}/${total}</span>
-        <span>♡</span>
+        <span><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-heart"></use></svg></span>
       `;
 
       nav.addEventListener('click', () => {

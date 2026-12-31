@@ -21,6 +21,8 @@
   <title>Nocturne</title>
   <script src="/auth-guard.js"></script>
   <style>
+    /* 本页样式。加载顺序：本页内联 → 页面样式 → usage → glass.css → ui-chrome.css */
+
     :root {
       --bg: #f7f7f7;
       --ink: #111111;
@@ -57,7 +59,7 @@
     }
 
     body { min-height: 100dvh; }
-    button, input { font: inherit; }
+    button, input, select { font: inherit; }
     button { border: 0; cursor: pointer; }
 
     .app {
@@ -69,20 +71,20 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      padding: 22px 20px 12px;
+      padding: 24px 20px 12px;
     }
 
     .eyebrow {
-      margin: 0 0 5px;
+      margin: 0 0 4px;
       color: var(--muted);
-      font-size: calc(10px * var(--font-scale, 1));
-      letter-spacing: .18em;
-      text-transform: uppercase;
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
+      font-weight: 500;
+      letter-spacing: .08em;
     }
 
     .topbar h1 {
       margin: 0;
-      font-size: calc(28px * var(--font-scale, 1));
+      font-size: var(--fs-xl, calc(28px * var(--font-scale, 1)));
       font-weight: 500;
       letter-spacing: .03em;
     }
@@ -90,82 +92,77 @@
     .clock {
       text-align: right;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
       line-height: 1.5;
+      font-variant-numeric: tabular-nums;
     }
 
     #clock {
       display: block;
       color: var(--ink);
-      font-size: calc(15px * var(--font-scale, 1));
+      font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
       letter-spacing: .08em;
     }
 
-    main { padding: 0 18px 24px; }
+    main { padding: 0 20px 24px; }
 
-    .page { display: none; animation: fade .18s ease; }
+    /* 切页不做 opacity / transform 动画：毛玻璃遇到透明度动画会闪帧 */
+    .page { display: none; }
     .page.active { display: block; }
-
-    @keyframes fade {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: none; }
-    }
 
     .home-page {
       position: relative;
-      margin: 0 -18px;
+      margin: 0 -20px;
       min-height: calc(100dvh - 120px);
-      border-radius: 0 0 30px 30px;
-      overflow: hidden;
+      border-radius: 0 0 var(--radius-card, 26px) var(--radius-card, 26px);
+      overflow: visible;
+    }
+
+    .home-bg,
+    .home-overlay { border-radius: inherit; }
+
+    /* 压暗和模糊交给 glass.css 的遮罩组，这里只保证它铺满首页 */
+    .home-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
     }
 
     .home-bg {
       position: absolute;
       inset: 0;
-      background-image: var(--home-bg, linear-gradient(150deg,#e9e9e9,#cfcfcf 45%,#f7f7f7));
+      background-color: #e6e6e4;
+      background-image: var(--home-bg, none);
       background-size: cover;
-      background-position: center;
-      filter: blur(2px);
-      transform: scale(1.05);
+      background-position: center var(--home-bg-y, 50%);
+      background-repeat: no-repeat;
     }
 
-    .home-overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.5) 55%,var(--bg) 100%);
-    }
-
-    html[data-theme="dark"] .home-overlay {
-      background: linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.48) 55%,var(--bg) 100%);
-    }
+    html[data-theme="dark"] .home-bg { background-color: #141414; }
 
     .home-content {
       position: relative;
       z-index: 1;
-      padding: 34px 18px 40px;
+      padding: 56px 20px 40px;
     }
 
+    /* 资料卡：玻璃质感与描边交给 glass.css，这里只管轮廓和排版 */
     .profile-card {
+      position: relative;
       width: min(100%, 360px);
       margin: 0 auto;
-      padding: 0 20px 22px;
-      border-radius: 30px;
-      border: 1px solid rgba(255,255,255,.7);
-      background: var(--card);
-      backdrop-filter: blur(20px);
-      box-shadow: var(--shadow);
+      padding: 0 20px 24px;
+      border-radius: var(--radius-card, 26px);
+      overflow: visible;
       text-align: center;
-    }
-
-    html[data-theme="dark"] .profile-card {
-      border-color: rgba(255,255,255,.16);
     }
 
     .avatar-wrap {
       position: relative;
-      width: 94px;
-      height: 94px;
-      margin: -47px auto 14px;
+      z-index: 3;
+      width: 96px;
+      height: 96px;
+      margin: -48px auto 16px;
       border-radius: 50%;
       border: 4px solid rgba(255,255,255,.9);
       background: #dddddd;
@@ -191,13 +188,13 @@
       inset: 0;
       display: grid;
       place-items: center;
-      font-size: calc(28px * var(--font-scale, 1));
-      color: #777777;
+      font-size: var(--fs-xl, calc(28px * var(--font-scale, 1)));
+      color: var(--muted);
     }
 
     .profile-card h2 {
       margin: 0 0 4px;
-      font-size: calc(22px * var(--font-scale, 1));
+      font-size: var(--fs-lg, calc(20px * var(--font-scale, 1)));
       font-weight: 600;
       letter-spacing: .02em;
     }
@@ -205,84 +202,55 @@
     .handle {
       margin: 0 0 12px;
       color: var(--muted);
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+      font-variant-numeric: tabular-nums;
     }
 
     .bio {
       margin: 0 auto 12px;
       max-width: 280px;
-      font-size: calc(13px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       line-height: 1.7;
     }
 
     .location {
       display: inline-flex;
-      gap: 6px;
+      gap: 4px;
       align-items: center;
       margin: 0;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
-    }
-
-    .app-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-      max-width: 380px;
-      margin: 28px auto 0;
-    }
-
-    .app-icon {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 7px;
-      background: transparent;
-      color: var(--ink);
-    }
-
-    .app-icon .glyph {
-      width: 58px;
-      height: 58px;
-      border-radius: 20px;
-      display: grid;
-      place-items: center;
-      background: var(--card);
-      border: 1px solid var(--line);
-      backdrop-filter: blur(14px);
-      font-size: calc(22px * var(--font-scale, 1));
-      box-shadow: 0 8px 22px rgba(0,0,0,.06);
-    }
-
-    .app-icon span:last-child {
-      font-size: calc(10px * var(--font-scale, 1));
-      color: var(--muted);
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .placeholder-card {
-      margin-top: 18px;
-      padding: 36px 20px;
-      border: 1px solid var(--line);
-      border-radius: 28px;
-      background: var(--card);
+      margin-top: 20px;
+      padding: 40px 20px;
+      border-radius: var(--radius-card, 26px);
       color: var(--muted);
-      font-size: calc(13px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       line-height: 1.9;
       text-align: center;
     }
 
+    .placeholder-card p { margin: 0; }
+
+    .placeholder-card .primary-btn {
+      width: auto;
+      margin-top: 16px;
+      padding: 12px 20px;
+    }
+
     .settings-card {
       margin-top: 16px;
-      padding: 18px;
-      border: 1px solid var(--line);
-      border-radius: 26px;
-      background: var(--card);
+      padding: 20px;
+      border-radius: var(--radius-card, 26px);
     }
 
     .settings-card h2 {
-      margin: 0 0 14px;
-      font-size: calc(16px * var(--font-scale, 1));
+      margin: 0 0 16px;
+      font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
       font-weight: 600;
+      letter-spacing: .01em;
     }
 
     /* 「我的」页的卡片可以折叠：点标题收起/展开，收起后只留一行标题 */
@@ -290,7 +258,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       margin: 0;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
@@ -298,15 +266,19 @@
     }
 
     .settings-card h2.is-foldable::after {
-      content: '›';
-      color: var(--muted);
-      font-weight: 400;
-      transform: rotate(90deg);
-      transition: transform 0.18s ease;
+      content: "";
+      flex: none;
+      width: 8px;
+      height: 8px;
+      margin-right: 4px;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: rotate(45deg);
+      transition: transform .18s ease;
     }
 
     .settings-card.is-collapsed h2.is-foldable::after {
-      transform: rotate(0deg);
+      transform: rotate(-45deg);
     }
 
     .settings-card.is-collapsed h2.is-foldable {
@@ -317,62 +289,200 @@
       display: none;
     }
 
+    /* ---------- 设置项：一行一件事，用间距分组，不再一层套一层边框 ---------- */
+
+    .setting-group { margin-top: 20px; }
+
+    .settings-card h2 + .setting-group { margin-top: 4px; }
+
+    .setting-group-title {
+      margin: 0 0 2px;
+      color: var(--muted);
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
+      font-weight: 500;
+      letter-spacing: .08em;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      margin: 0;
+      padding: 12px 0;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+      line-height: 1.45;
+      text-align: left;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .setting-row:active { opacity: .65; }
+
+    .setting-row-toggle { cursor: pointer; }
+
+    .setting-row-copy {
+      display: grid;
+      gap: 2px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .setting-row-label {
+      display: block;
+      color: var(--ink);
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+      font-weight: 500;
+    }
+
+    .setting-row-hint {
+      color: var(--muted);
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+      line-height: 1.5;
+    }
+
+    .setting-row-icon { color: var(--muted); }
+
+    .setting-row select {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+    }
+
+    .setting-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+      accent-color: var(--ink);
+    }
+
+    .setting-note {
+      margin: 0 0 2px;
+      color: var(--muted);
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+      line-height: 1.6;
+      min-height: 20px;
+    }
+
+    .setting-note[hidden] { display: none; }
+
+    /* ---------- 设置卡里的导航：整行可点，右侧一个箭头 ---------- */
+
+    .nav-list { display: grid; margin-top: 4px; }
+
+    .nav-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      color: var(--ink);
+      text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .nav-row + .nav-row { border-top: 1px solid var(--line); }
+
+    .nav-row:active { opacity: .65; }
+
+    .nav-row-copy {
+      display: grid;
+      gap: 2px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .nav-row-title {
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+      font-weight: 500;
+    }
+
+    .nav-row-desc {
+      color: var(--muted);
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+      line-height: 1.5;
+    }
+
+    .nav-row .ui-row-chevron {
+      flex: none;
+      opacity: .6;
+    }
+
     .account-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 14px;
-      font-size: calc(13px * var(--font-scale, 1));
+      margin-bottom: 16px;
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
     }
 
     .account-row span:first-child {
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .account-row strong {
       font-weight: 500;
       text-align: right;
       word-break: break-all;
+      font-variant-numeric: tabular-nums;
     }
 
     .account-msg {
-      margin: 12px 0 0;
+      margin: 16px 0 0;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
       line-height: 1.6;
     }
 
     .field {
       display: grid;
-      gap: 6px;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 16px;
     }
 
     .field label {
-      font-size: calc(11px * var(--font-scale, 1));
       color: var(--muted);
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .field input {
       width: 100%;
-      padding: 12px 14px;
+      padding: 12px;
       border: 1px solid var(--line);
-      border-radius: 16px;
+      border-radius: var(--radius-panel, 16px);
       background: transparent;
       color: var(--ink);
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       outline: none;
     }
 
     .field input:focus { border-color: var(--ink); }
 
+    .field input::placeholder { color: var(--muted); opacity: .7; }
+
     .primary-btn, .ghost-btn {
       width: 100%;
       margin-top: 8px;
-      padding: 13px 14px;
-      border-radius: 16px;
+      padding: 12px 14px;
       border: 1px solid var(--ink);
+      border-radius: var(--radius-panel, 16px);
+      font: inherit;
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+      font-weight: 500;
+      line-height: 1.4;
+      letter-spacing: .01em;
+    }
+
+    .primary-btn {
       background: var(--ink);
       color: var(--bg);
     }
@@ -381,6 +491,38 @@
       background: transparent;
       color: var(--ink);
     }
+
+    /* 卡片里的次要按钮不再叠一层毛玻璃 */
+    .settings-card .ghost-btn {
+      border-color: var(--line);
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    .primary-btn:active, .ghost-btn:active, .text-btn:active { opacity: .72; }
+
+    .primary-btn:disabled, .ghost-btn:disabled { opacity: .5; }
+
+    .text-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 4px;
+      padding: 8px 2px;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .text-btn.muted { color: var(--muted); }
+
+    .text-btn[hidden] { display: none; }
 
     .tabbar {
       position: fixed;
@@ -401,11 +543,11 @@
 
     .tabbar button {
       position: relative;
-      padding: 9px 2px;
+      padding: 8px 2px;
       border-radius: 18px;
       background: transparent;
       color: var(--muted);
-      font-size: calc(10px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
       letter-spacing: .02em;
     }
 
@@ -422,26 +564,22 @@
     /* 朋友圈有未读回复时的数字小点 */
     .tab-badge {
       position: absolute;
-      top: 1px;
+      top: 2px;
       right: 2px;
       min-width: 16px;
       height: 16px;
       padding: 0 4px;
       border-radius: 999px;
-      background: #111;
-      color: #fff;
-      font-size: calc(10px * var(--font-scale, 1));
+      background: var(--ink);
+      color: var(--bg);
+      font-size: var(--fs-2xs, calc(11px * var(--font-scale, 1)));
       font-weight: 600;
       line-height: 16px;
       text-align: center;
+      font-variant-numeric: tabular-nums;
     }
 
     .tab-badge[hidden] { display: none; }
-
-    html[data-theme="dark"] .tab-badge {
-      background: #fff;
-      color: #111;
-    }
 
     .toast {
       position: fixed;
@@ -453,131 +591,39 @@
       border-radius: 999px;
       background: var(--ink);
       color: var(--bg);
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
       opacity: 0;
       pointer-events: none;
-      transition: .2s;
+      transition: opacity .2s ease, transform .2s ease;
     }
 
     .toast.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
-      .app-font-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin: 6px 0 10px;
-      font-size: calc(14px * var(--font-scale, 1));
-    }
 
-    .app-font-row select {
-      flex: 0 1 auto;
-      min-width: 120px;
-      padding: 9px 12px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--card);
-      color: var(--ink);
-      font: inherit;
-      font-size: calc(14px * var(--font-scale, 1));
-    }
-
-    .app-bg-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-top: 14px;
-      font-size: calc(13px * var(--font-scale, 1));
-      color: var(--muted);
-    }
-
-    .app-bg-row span { flex: 0 0 auto; }
-
-    .app-bg-row input[type="range"] {
-      flex: 1;
-      accent-color: var(--ink);
-    }
-
-    .app-font-status {
-      margin: 2px 0 8px;
-      font-size: calc(12px * var(--font-scale, 1));
-      color: var(--muted);
-      min-height: 16px;
-    }
-
-</style>
-  <link rel="stylesheet" href="/messages.css">
-  <link rel="stylesheet" href="/moments.css">
-  <style>
-    /* home layer fix */
-    .home-page {
-      overflow: visible;
-    }
-
-    .home-bg,
-    .home-overlay {
-      border-radius: inherit;
-    }
-
-    .home-content {
-      padding-top: 58px;
-    }
-
-    .profile-card {
-      position: relative;
-      overflow: visible;
-    }
-
-    .avatar-wrap {
-      z-index: 3;
-    }
-  </style>
-  <style>
-    /* home no feather fix */
-    .home-bg {
-      filter: none;
-      transform: none;
-    }
-
-    .home-overlay {
-      background: transparent;
-    }
-
-    .profile-card {
-      background: var(--bg);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
-
-    .app-icon .glyph {
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
+    /* ---------- 更新卡片：长说明的渐隐是滚动提示，不是装饰 ---------- */
 
     .update-status {
       margin: 8px 0 0;
-      min-height: 18px;
-      font-size: calc(13px * var(--font-scale, 1));
+      min-height: 20px;
       color: var(--muted);
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+      line-height: 1.6;
     }
 
-    .update-note-box {
-      margin-top: 12px;
-    }
+    .update-note-box { margin-top: 12px; }
 
     .update-note {
       margin: 0 0 8px;
-      font-size: calc(13px * var(--font-scale, 1));
-      line-height: 1.75;
       color: var(--muted);
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+      line-height: 1.75;
       white-space: pre-wrap;
       max-height: 132px;
       overflow: hidden;
-      position: relative;
-      -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
-      mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
     }
 
     .update-note.expanded {
@@ -593,16 +639,19 @@
       border: 0;
       background: transparent;
       color: var(--ink);
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
       text-decoration: underline;
     }
   </style>
+  <link rel="stylesheet" href="/messages.css">
+  <link rel="stylesheet" href="/moments.css">
   <link rel="stylesheet" href="/home-layout.css">
   <link rel="stylesheet" href="/vendor/cropper.min.css">
   <link rel="stylesheet" href="/home-flow.css">
   <link rel="stylesheet" href="/home-note.css">
   <link rel="stylesheet" href="/usage-panel.css">
   <link rel="stylesheet" href="/glass.css">
+  <link rel="stylesheet" href="/ui-chrome.css">
   <script src="/glass-bg.js"></script>
 </head>
 <body data-tab="home">
@@ -614,7 +663,7 @@
       </div>
       <div class="clock">
         <span id="clock">--:--</span>
-        <span id="date">----.--.--</span>
+        <span id="date">--.--</span>
       </div>
     </header>
 
@@ -633,7 +682,7 @@
             <p class="handle" id="profileHandle">@your_handle</p>
             <p class="bio" id="profileBio">在这里写一句你的签名。</p>
             <p class="location">
-              <span>⌖</span>
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-pin"></use></svg>
               <span id="profileLocation">Nocturne</span>
             </p>
           </div>
@@ -657,14 +706,16 @@
                 <button type="button" id="homeNoteSave">保存</button>
               </div>
             </div>
-            <button class="home-flow-delete" type="button" data-delete-note="1" aria-label="删除便签">×</button>
+            <button class="home-flow-delete" type="button" data-delete-note="1" aria-label="删除便签">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-close"></use></svg>
+            </button>
           </section>
 
           <div class="home-widgets">
             <section class="home-note-card" data-home-card="notifications">
               <div class="home-note-head">
-                <h3>信息通知</h3>
-                <span>最近</span>
+                <h3>最近动态</h3>
+                <span id="homeNoticeCount">—</span>
               </div>
               <div class="home-note-list" id="homeNotifications">加载中...</div>
             </section>
@@ -672,7 +723,7 @@
             <section class="home-note-card" data-home-card="memo">
               <div class="home-note-head">
                 <h3>备忘录</h3>
-                <span>3 条</span>
+                <span id="homeMemoCount">—</span>
               </div>
               <div class="home-note-list" id="homeMemoList"></div>
             </section>
@@ -694,7 +745,7 @@
           <p>剧场</p>
           <p class="muted">剧本、身份、剧情选项和投掷会放在这里。</p>
           <button
-            style="margin-top:14px;padding:12px 18px;border:1px solid var(--ink);border-radius:15px;background:var(--ink);color:var(--bg);font:inherit;"
+            class="primary-btn"
             onclick="location.href='/theater.html'"
             type="button"
           >进入剧场</button>
@@ -732,71 +783,139 @@
 
         <div class="settings-card">
           <h2>外观</h2>
-          <label class="app-font-row">
-            <span>字体</span>
-            <select id="appFont">
-              <option value="system">系统默认（OPPO Sans）</option>
-              <option value="serif">衬线（OPPO Serif）</option>
-              <option value="noto-serif">Noto 宋体</option>
-              <option value="noto-sans">Noto 黑体</option>
-              <option value="wenkai">霞鹜文楷</option>
-              <option value="rounded">文渊圆体</option>
-              <option value="condensed">窄体（仅英文）</option>
-              <option value="mono">等宽（仅英文）</option>
-              <option value="casual">手写（仅英文）</option>
-              <option value="hand-cn">手写（中文）</option>
-            </select>
-          </label>
-          <div class="app-bg-row">
-            <span>字号</span>
-            <input id="appFontSize" type="range" min="85" max="125" step="5" value="100">
+
+          <div class="setting-group">
+            <div class="setting-group-title">文字</div>
+
+            <label class="setting-row" for="appFont">
+              <span class="setting-row-label">字体</span>
+              <select id="appFont">
+                <option value="system">系统默认（OPPO Sans）</option>
+                <option value="serif">衬线（OPPO Serif）</option>
+                <option value="noto-serif">Noto 宋体</option>
+                <option value="noto-sans">Noto 黑体</option>
+                <option value="wenkai">霞鹜文楷</option>
+                <option value="rounded">文渊圆体</option>
+                <option value="condensed">窄体（仅英文）</option>
+                <option value="mono">等宽（仅英文）</option>
+                <option value="casual">手写（仅英文）</option>
+                <option value="hand-cn">手写（中文）</option>
+              </select>
+            </label>
+
+            <label class="setting-row" for="appFontSize">
+              <span class="setting-row-label">字号</span>
+              <input id="appFontSize" type="range" min="85" max="125" step="5" value="100">
+            </label>
+
+            <label class="setting-row" for="appFontWeight">
+              <span class="setting-row-label">粗细</span>
+              <input id="appFontWeight" type="range" min="0" max="60" step="10" value="0">
+            </label>
+
+            <p class="setting-note" id="appFontStatus"></p>
           </div>
-          <div class="app-bg-row">
-            <span>粗细</span>
-            <input id="appFontWeight" type="range" min="0" max="60" step="10" value="0">
+
+          <div class="setting-group">
+            <div class="setting-group-title">显示</div>
+
+            <label class="setting-row setting-row-toggle" for="themeToggle">
+              <span class="setting-row-copy">
+                <span class="setting-row-label">夜间模式</span>
+                <span class="setting-row-hint">白天用纸色，夜里换成深色底</span>
+              </span>
+              <input class="ui-switch" id="themeToggle" type="checkbox">
+            </label>
+
+            <button class="setting-row" id="uploadBgBtn" type="button">
+              <svg class="ui-icon setting-row-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-image"></use></svg>
+              <span class="setting-row-copy">
+                <span class="setting-row-label">主页背景</span>
+                <span class="setting-row-hint">只换首页那张图</span>
+              </span>
+            </button>
+
+            <button class="setting-row" id="uploadAvatarBtn" type="button">
+              <svg class="ui-icon setting-row-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-upload"></use></svg>
+              <span class="setting-row-copy">
+                <span class="setting-row-label">头像</span>
+                <span class="setting-row-hint">从相册选一张图</span>
+              </span>
+            </button>
           </div>
-          <div class="app-font-status" id="appFontStatus"></div>
-          <button class="ghost-btn" id="themeToggle" type="button">
-            切换夜间模式
-          </button>
-          <button class="ghost-btn" id="uploadBgBtn" type="button">
-            上传主页背景
-          </button>
-          <button class="ghost-btn" id="uploadAvatarBtn" type="button">
-            上传头像
-          </button>
+
+          <div class="setting-group">
+            <div class="setting-group-title">全站背景</div>
+
+            <p class="setting-note" id="appBgStatus">选一张图，所有页面都会透出来。</p>
+
+            <button class="setting-row" id="appBgPick" type="button">
+              <svg class="ui-icon setting-row-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-upload"></use></svg>
+              <span class="setting-row-copy">
+                <span class="setting-row-label">选择图片</span>
+                <span class="setting-row-hint">铺在所有页面的最底层</span>
+              </span>
+            </button>
+
+            <button class="text-btn muted" id="appBgClear" type="button">去掉全站背景</button>
+
+            <label class="setting-row" for="appBgDim">
+              <span class="setting-row-label">压暗</span>
+              <input id="appBgDim" type="range" min="0" max="80" step="5" value="30">
+            </label>
+          </div>
 
           <input id="bgInput" type="file" accept="image/*" hidden>
           <input id="avatarInput" type="file" accept="image/*" hidden>
-        </div>
-
-        <div class="settings-card">
-          <h2>全站背景</h2>
-          <p class="update-status" id="appBgStatus">选一张图，所有页面都会透出来。</p>
-
-          <button class="ghost-btn" id="appBgPick" type="button">
-            上传全站背景
-          </button>
-          <button class="ghost-btn" id="appBgClear" type="button">
-            去掉全站背景
-          </button>
-
-          <div class="app-bg-row">
-            <span>压暗</span>
-            <input id="appBgDim" type="range" min="0" max="80" step="5" value="30">
-          </div>
-
           <input id="appBgInput" type="file" accept="image/*" hidden>
         </div>
 
         <div class="settings-card">
           <h2>设置</h2>
-          <button class="ghost-btn" onclick="location.href='/personas.html'" type="button">人设管理</button>
-<button class="ghost-btn" onclick="location.href='/models.html'" type="button">模型 API</button>
-          <button class="ghost-btn" onclick="location.href='/worlds.html'" type="button">世界观</button>
-          <button class="ghost-btn" onclick="location.href='/worldbook.html'" type="button">世界书</button>
-          <button class="ghost-btn" onclick="location.href='/calendar.html'" type="button">生日与节日</button>
-          <button class="ghost-btn" onclick="location.href='/backup.html'" type="button">备份与恢复</button>
+          <nav class="nav-list" aria-label="设置">
+            <a class="nav-row" href="/personas.html">
+              <span class="nav-row-copy">
+                <span class="nav-row-title">人设管理</span>
+                <span class="nav-row-desc">用户与角色的身份设定</span>
+              </span>
+              <svg class="ui-icon ui-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg>
+            </a>
+            <a class="nav-row" href="/models.html">
+              <span class="nav-row-copy">
+                <span class="nav-row-title">模型 API</span>
+                <span class="nav-row-desc">站点、密钥与各用途的模型</span>
+              </span>
+              <svg class="ui-icon ui-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg>
+            </a>
+            <a class="nav-row" href="/worlds.html">
+              <span class="nav-row-copy">
+                <span class="nav-row-title">世界观</span>
+                <span class="nav-row-desc">切换、创建和编辑世界设定</span>
+              </span>
+              <svg class="ui-icon ui-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg>
+            </a>
+            <a class="nav-row" href="/worldbook.html">
+              <span class="nav-row-copy">
+                <span class="nav-row-title">世界书</span>
+                <span class="nav-row-desc">关键词触发的背景条目</span>
+              </span>
+              <svg class="ui-icon ui-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg>
+            </a>
+            <a class="nav-row" href="/calendar.html">
+              <span class="nav-row-copy">
+                <span class="nav-row-title">生日与节日</span>
+                <span class="nav-row-desc">通用节日、世界节日和角色生日</span>
+              </span>
+              <svg class="ui-icon ui-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg>
+            </a>
+            <a class="nav-row" href="/backup.html">
+              <span class="nav-row-copy">
+                <span class="nav-row-title">备份与恢复</span>
+                <span class="nav-row-desc">下载或恢复整份数据</span>
+              </span>
+              <svg class="ui-icon ui-row-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg>
+            </a>
+          </nav>
         </div>
 
         <div class="settings-card">
@@ -807,11 +926,13 @@
           </div>
           <p class="update-status" id="updateStatus"></p>
           <button class="ghost-btn" id="checkUpdateBtn" type="button">检查更新</button>
-          <button class="ghost-btn" onclick="location.href='/debug.html'" type="button">诊断</button>
           <div class="update-note-box" id="updateNoteBox" hidden>
             <p class="update-note" id="updateNoteText"></p>
             <button class="update-more" id="updateNoteMore" type="button" style="display: none">展开全部更新</button>
             <button class="primary-btn" id="downloadUpdateBtn" type="button">下载新版本</button>
+          </div>
+          <div>
+            <button class="text-btn muted" onclick="location.href='/debug.html'" type="button">诊断</button>
           </div>
         </div>
 
@@ -830,12 +951,13 @@
           <div class="usage-sources" id="usageSources"></div>
 
           <button class="usage-more" id="usageLogsToggle" type="button" aria-expanded="false">
-            看最近 20 次明细
+            <span class="usage-more-label">看最近 20 次明细</span>
+            <svg class="ui-icon ui-icon-sm usage-more-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-down"></use></svg>
           </button>
           <div class="usage-logs" id="usageLogs" hidden></div>
 
           <p class="usage-error" id="usageError" hidden></p>
-          <button class="ghost-btn usage-retry" id="usageRetry" type="button" hidden>再试一次</button>
+          <button class="text-btn usage-retry" id="usageRetry" type="button" hidden>再试一次</button>
         </div>
 
         <div class="settings-card">
@@ -869,7 +991,7 @@
           <button class="primary-btn" id="accountChangePassword" type="button">
             修改密码
           </button>
-          <button class="ghost-btn" id="accountLogout" type="button">
+          <button class="text-btn muted" id="accountLogout" type="button">
             退出登录
           </button>
 
@@ -932,20 +1054,7 @@
       button.addEventListener('click', () => setTab(button.dataset.tab));
     });
 
-    function updateClock() {
-      const now = new Date();
-
-      $('clock').textContent = now.toLocaleTimeString('zh-CN', {
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-
-      $('date').textContent = now.toLocaleDateString('zh-CN', {
-        month: '2-digit',
-        day: '2-digit',
-        weekday: 'short'
-      });
-    }
+    // 顶栏的时钟和日期统一由 clock-sync.js 写（24 小时制、MM-DD 周X），这里不再抢着写
 
     function setTheme(theme) {
       document.documentElement.dataset.theme = theme;
@@ -954,13 +1063,13 @@
         'content',
         theme === 'dark' ? '#0a0a0a' : '#f7f7f7'
       );
-      $('themeToggle').textContent =
-        theme === 'dark' ? '切换日间模式' : '切换夜间模式';
+
+      const toggle = $('themeToggle');
+      if (toggle) toggle.checked = theme === 'dark';
     }
 
-    $('themeToggle').addEventListener('click', () => {
-      const current = document.documentElement.dataset.theme || 'light';
-      setTheme(current === 'light' ? 'dark' : 'light');
+    $('themeToggle').addEventListener('change', () => {
+      setTheme($('themeToggle').checked ? 'dark' : 'light');
     });
 
     const savedTheme = localStorage.getItem('saudade-theme') || 'light';
@@ -968,8 +1077,6 @@
     setTheme(savedTheme);
     const savedTab = sessionStorage.getItem('nocturne-last-tab');
     setTab(pageTitles[savedTab] ? savedTab : 'home');
-    updateClock();
-    setInterval(updateClock, 1000);
   </script>
   <script src="/messages.js"></script>
   <script src="/world-label.js"></script>

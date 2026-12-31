@@ -17,16 +17,17 @@
   <link rel="stylesheet" href="/theater-play.css">
   <link rel="stylesheet" href="/glass.css">
   <script src="/glass-bg.js"></script>
+  <link rel="stylesheet" href="/ui-chrome.css">
 </head>
 <body>
   <header class="play-header">
-    <button class="icon-btn" id="backBtn" type="button">‹</button>
+    <button class="icon-btn ui-back" id="backBtn" type="button" aria-label="返回上一页"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-arrow-left"></use></svg></button>
     <div class="header-title">
       <h1 id="scriptTitle">加载中...</h1>
       <p id="scriptSubtitle"></p>
     </div>
     <!-- 「更多」挪到右上角 -->
-    <button class="icon-btn more-btn" id="moreBtn" type="button" aria-label="更多" title="更多">⋯</button>
+    <button class="icon-btn more-btn ui-back" id="moreBtn" type="button" aria-label="更多" title="更多"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-more"></use></svg></button>
   </header>
 
   <div class="continue-bar">
@@ -37,16 +38,16 @@
       type="button"
       aria-label="给这一幕画一张"
       title="给这一幕画一张"
-    >▧</button>
+    ><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-image"></use></svg></button>
   </div>
 
   <main class="story" id="story"></main>
 
   <!-- 往上跑远了的时候，点它回到最新那一段对话 -->
-  <button class="to-latest" id="toLatestBtn" type="button" hidden>↓ 最新</button>
+  <button class="to-latest" id="toLatestBtn" type="button" hidden><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-arrow-down"></use></svg>最新</button>
 
   <!-- 右下角这颗按钮放什么由「⋯ → 便利按钮」决定，默认还是骰子 -->
-  <button class="dice-fab" id="diceFab" type="button">🎲</button>
+  <button class="dice-fab" id="diceFab" type="button" aria-label="打开跑团投掷" title="跑团投掷"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-dice"></use></svg></button>
   <button class="fab-draw" id="fabDraw" type="button" hidden>生图</button>
 
   <nav class="bottom-nav">
@@ -299,10 +300,7 @@
         <span>精简剧情记忆</span>
         <small>最近 8 步原样，更早的会自动压缩</small>
       </div>
-      <label class="lean-switch">
-        <input id="theaterLeanToggle" type="checkbox">
-        <span class="lean-track" aria-hidden="true"></span>
-      </label>
+      <input id="theaterLeanToggle" type="checkbox" class="ui-switch" aria-label="精简剧情记忆">
     </div>
 
     <div class="field">

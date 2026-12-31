@@ -41,13 +41,13 @@
       border-radius: 50%;
       background: transparent;
       color: var(--ink);
-      font-size: calc(17px * var(--font-scale, 1));
+      font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
     }
 
     .top h1 {
       flex: 1;
       margin: 0;
-      font-size: calc(22px * var(--font-scale, 1));
+      font-size: var(--fs-xl, calc(28px * var(--font-scale, 1)));
       font-weight: 500;
     }
 
@@ -70,7 +70,7 @@
       border-radius: 30px;
       background: var(--bg);
       color: var(--muted);
-      font-size: calc(28px * var(--font-scale, 1));
+      font-size: var(--fs-xl, calc(28px * var(--font-scale, 1)));
     }
 
     .avatar img {
@@ -81,14 +81,14 @@
 
     .profile h2 {
       margin: 0 0 4px;
-      font-size: calc(24px * var(--font-scale, 1));
+      font-size: var(--fs-lg, calc(20px * var(--font-scale, 1)));
       font-weight: 600;
     }
 
     .handle {
       margin: 0 0 10px;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .tags {
@@ -104,7 +104,7 @@
       border: 1px solid var(--line);
       border-radius: 999px;
       color: var(--muted);
-      font-size: calc(10px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .tabs {
@@ -145,14 +145,14 @@
 
     .card h3 {
       margin: 0 0 10px;
-      font-size: calc(14px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       font-weight: 600;
     }
 
     .card p {
       margin: 0;
       color: var(--muted);
-      font-size: calc(13px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       line-height: 1.8;
       white-space: pre-wrap;
     }
@@ -162,7 +162,7 @@
       border: 1px dashed var(--line);
       border-radius: 24px;
       color: var(--muted);
-      font-size: calc(13px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       line-height: 1.8;
       text-align: center;
     }
@@ -192,7 +192,7 @@
       border-radius: 50%;
       background: #eee;
       color: var(--muted);
-      font-size: calc(15px * var(--font-scale, 1));
+      font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
     }
 
     .feed-avatar img {
@@ -202,18 +202,18 @@
     }
 
     .feed-name {
-      font-size: calc(14px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       font-weight: 600;
     }
 
     .feed-time {
       margin-top: 2px;
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
       color: var(--muted);
     }
 
     .feed-text {
-      font-size: calc(14px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       line-height: 1.7;
       white-space: pre-wrap;
       word-break: break-word;
@@ -233,30 +233,43 @@
       border-radius: 10px;
     }
 
+    .feed-likes .ui-icon {
+      width: 14px;
+      height: 14px;
+      flex: none;
+      vertical-align: 0;
+    }
+
     .feed-likes {
+      display: flex;
+      align-items: center;
+      gap: 5px;
       margin-top: 10px;
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
       color: var(--muted);
     }
 
     .feed-comment {
       margin-top: 6px;
-      font-size: calc(13px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       line-height: 1.6;
     }
 
     .feed-comment b {
       font-weight: 600;
     }
+  
+.feed-time { font-variant-numeric: tabular-nums; }
   </style>
   <link rel="stylesheet" href="/glass.css">
   <script src="/glass-bg.js"></script>
+  <link rel="stylesheet" href="/ui-chrome.css">
 </head>
 <body>
   <div class="top">
-    <button class="back" onclick="nocturneBack()" type="button">‹</button>
+    <button class="back ui-back" onclick="nocturneBack()" type="button" aria-label="返回上一页"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-arrow-left"></use></svg></button>
     <h1 id="pageTitle">角色主页</h1>
-    <button class="chat-btn" id="chatBtn" type="button">💬</button>
+    <button class="chat-btn ui-back" id="chatBtn" type="button" aria-label="和角色聊天" title="聊天"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-message"></use></svg></button>
   </div>
 
   <div class="profile">
@@ -331,7 +344,7 @@
         button.textContent = '重试';
         button.style.cssText =
           'margin-left:8px;padding:2px 12px;border:0;border-radius:999px;' +
-          'background:#111;color:#fff;font:inherit;font-size: calc(13px * var(--font-scale, 1));';
+          'background:#111;color:#fff;font:inherit;font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));';
         button.addEventListener('click', () => {
           button.disabled = true;
           button.textContent = '重试中…';
@@ -453,7 +466,8 @@
         : '';
 
       const likesHtml = likes.length
-        ? '<div class="feed-likes">♥ ' + escapeHtml(likes.join('、')) + '</div>'
+        ? '<div class="feed-likes"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' +
+          '<use href="/icons.svg#i-heart"></use></svg> ' + escapeHtml(likes.join('、')) + '</div>'
         : '';
 
       const commentsHtml = comments

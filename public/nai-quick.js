@@ -90,7 +90,7 @@
       background: var(--line-strong, rgba(0, 0, 0, 0.18));
     }
     .naiq-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-    .naiq-modal-title { font-size: calc(17px * var(--font-scale, 1)); font-weight: 600; line-height: 1.3; }
+    .naiq-modal-title { font-size: calc(16px * var(--font-scale, 1)); font-weight: 600; line-height: 1.3; }
     .naiq-model {
       flex: 0 1 auto;
       overflow: hidden;
@@ -122,7 +122,7 @@
       background: var(--field-bg, var(--bg, #f4f4f4));
       color: var(--ink, #111);
       font: inherit;
-      font-size: calc(14px * var(--font-scale, 1));
+      font-size: calc(13px * var(--font-scale, 1));
       line-height: 1.45;
       outline: none;
     }
@@ -151,7 +151,7 @@
       background: var(--accent, var(--ink, #111));
       color: var(--accent-ink, var(--bg, #fff));
       font: inherit;
-      font-size: calc(14px * var(--font-scale, 1));
+      font-size: calc(13px * var(--font-scale, 1));
       font-weight: 600;
       cursor: pointer;
     }

@@ -41,20 +41,20 @@
       border-radius: 50%;
       background: transparent;
       color: var(--ink);
-      font-size: calc(18px * var(--font-scale, 1));
+      font-size: var(--fs-lg, calc(20px * var(--font-scale, 1)));
     }
 
     h1 {
       flex: 1;
       margin: 0;
-      font-size: calc(28px * var(--font-scale, 1));
+      font-size: var(--fs-xl, calc(28px * var(--font-scale, 1)));
       font-weight: 500;
     }
 
     .world-label {
       margin: 0 0 16px;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .tabs {
@@ -75,7 +75,7 @@
       background: transparent;
       color: var(--muted);
       font: inherit;
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
     }
 
     .tabs button.active {
@@ -92,8 +92,10 @@
       align-items: center;
       margin: 0 0 10px;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
+
+    .section-head button .ui-icon { margin-right: 4px; vertical-align: -3px; }
 
     .section-head button {
       padding: 9px 12px;
@@ -102,7 +104,7 @@
       background: var(--ink);
       color: var(--bg);
       font: inherit;
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .list {
@@ -126,21 +128,15 @@
     }
 
     .item-name {
-      font-size: calc(14px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       font-weight: 600;
     }
 
     .item-sub {
       margin-top: 4px;
       color: var(--muted);
-      font-size: calc(10px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
       line-height: 1.5;
-    }
-
-    .item-toggle {
-      width: 22px;
-      height: 22px;
-      accent-color: var(--ink);
     }
 
     .item-actions {
@@ -156,7 +152,7 @@
       background: transparent;
       color: var(--ink);
       font: inherit;
-      font-size: calc(10px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .birthday-input {
@@ -168,7 +164,7 @@
       color: var(--ink);
       outline: none;
       font: inherit;
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .avatar {
@@ -182,7 +178,7 @@
       border-radius: 13px;
       background: var(--bg);
       color: var(--muted);
-      font-size: calc(13px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
     }
 
     .avatar img {
@@ -196,7 +192,7 @@
       border: 1px dashed var(--line);
       border-radius: 22px;
       color: var(--muted);
-      font-size: calc(13px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       line-height: 1.8;
       text-align: center;
     }
@@ -204,7 +200,7 @@
     .note {
       margin: 14px 0 0;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
       line-height: 1.7;
     }
 
@@ -228,7 +224,7 @@
 
     .modal h2 {
       margin: 0 0 14px;
-      font-size: calc(20px * var(--font-scale, 1));
+      font-size: var(--fs-lg, calc(20px * var(--font-scale, 1)));
       font-weight: 600;
     }
 
@@ -240,7 +236,7 @@
 
     .field label {
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
 
     .field input {
@@ -259,12 +255,7 @@
       justify-content: space-between;
       align-items: center;
       margin: 10px 0;
-      font-size: calc(13px * var(--font-scale, 1));
-    }
-
-    .check-row input {
-      width: 18px;
-      height: 18px;
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
     }
 
     .modal-actions {
@@ -291,15 +282,18 @@
     #status {
       margin-top: 10px;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
     }
+  
+.birthday-input, .item-sub { font-variant-numeric: tabular-nums; }
   </style>
   <link rel="stylesheet" href="/glass.css">
   <script src="/glass-bg.js"></script>
+  <link rel="stylesheet" href="/ui-chrome.css">
 </head>
 <body>
   <header>
-    <button class="back" onclick="nocturneBack()" type="button">‹</button>
+    <button class="back ui-back" onclick="nocturneBack()" type="button" aria-label="返回上一页"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-arrow-left"></use></svg></button>
     <h1>生日与节日</h1>
   </header>
 
@@ -319,7 +313,7 @@
   <div class="panel" id="worldPanel">
     <div class="section-head">
       <span>当前世界专属节日</span>
-      <button id="addWorldEventBtn" type="button">+ 新建</button>
+      <button id="addWorldEventBtn" type="button"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-plus"></use></svg>新建</button>
     </div>
     <div class="list" id="worldEventList">加载中...</div>
   </div>
@@ -354,7 +348,7 @@
 
         <div class="check-row">
           <span>启用</span>
-          <input id="eventEnabled" type="checkbox" checked>
+          <input id="eventEnabled" type="checkbox" class="ui-switch" checked>
         </div>
 
         <div class="modal-actions">
@@ -422,7 +416,7 @@
               <div class="item-name">${escapeHtml(row.name)}</div>
               <div class="item-sub">${escapeHtml(row.rule_text)}</div>
             </div>
-            <input class="item-toggle" type="checkbox"
+            <input class="item-toggle ui-switch" type="checkbox"
               data-holiday-id="${row.id}" ${row.enabled ? 'checked' : ''}>
           </div>
         `).join('');
@@ -479,7 +473,7 @@
                 <button data-delete-event="${row.id}" type="button">删除</button>
               </div>
             </div>
-            <input class="item-toggle" type="checkbox"
+            <input class="item-toggle ui-switch" type="checkbox"
               data-event-toggle="${row.id}" ${row.enabled ? 'checked' : ''}>
           </div>
         `).join('');

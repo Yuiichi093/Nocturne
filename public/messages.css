@@ -90,8 +90,9 @@ html[data-theme="dark"] .chat-row.pinned {
 
 .chat-time {
   color: var(--muted);
-  font-size: calc(10px * var(--font-scale, 1));
+  font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .pin-btn {
@@ -99,7 +100,7 @@ html[data-theme="dark"] .chat-row.pinned {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: calc(10px * var(--font-scale, 1));
+  font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
 }
 
 .pin-btn.active {
@@ -111,7 +112,7 @@ html[data-theme="dark"] .chat-row.pinned {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
-  font-size: calc(9px * var(--font-scale, 1));
+  font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
   font-weight: 400;
 }
 

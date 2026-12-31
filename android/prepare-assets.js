@@ -179,6 +179,10 @@ process.on('uncaughtException', (e) => {
 process.on('unhandledRejection', (e) => {
   console.error('未处理的 Promise 拒绝:', e);
 });
+process.on('exit', (code) => {
+  // 退出原因一般已经由 server.js 的 catch / uncaughtException 打出来了，这里补一行退出码
+  record('=== node 退出 code=' + code + ' ===');
+});
 
 process.chdir(__dirname);
 process.env.ROLEPHONE_SQLITE = process.env.ROLEPHONE_SQLITE || 'sqljs';

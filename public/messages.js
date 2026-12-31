@@ -31,21 +31,18 @@
     const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const diff = Math.round((today - day) / 86400000);
 
+    // 今天只显示时间，其余统一 MM-DD；跨年带上年份
     if (diff === 0) {
-      return date.toLocaleTimeString('zh-CN', {
-        hour: '2-digit',
-        minute: '2-digit'
-      });
+      return String(date.getHours()).padStart(2, '0') + ':' +
+        String(date.getMinutes()).padStart(2, '0');
     }
 
-    if (diff === 1) return '昨天';
-
-    if (diff > 1 && diff < 7) {
-      return '周' + '日一二三四五六'[date.getDay()];
-    }
-
-    return String(date.getMonth() + 1).padStart(2, '0') + '-' +
+    const md = String(date.getMonth() + 1).padStart(2, '0') + '-' +
       String(date.getDate()).padStart(2, '0');
+
+    return date.getFullYear() === now.getFullYear()
+      ? md
+      : date.getFullYear() + '-' + md;
   }
 
   function render() {

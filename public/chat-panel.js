@@ -461,7 +461,8 @@
           ? '<span class="sticker-meaning">' + escapeHtml(sticker.meaning) + '</span>'
           : ''}
         ${stickerManaging
-          ? '<span class="sticker-del" data-sticker-del="' + sticker.id + '">×</span>'
+          ? '<span class="sticker-del" data-sticker-del="' + sticker.id + '">' +
+            '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-close"></use></svg>' + '</span>'
           : ''}
       </button>
     `).join('');

@@ -433,11 +433,14 @@
     }
   }
 
-  function imageActionButton(label, onClick) {
+  function imageActionButton(icon, label, onClick) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'image-action';
-    button.textContent = label;
+    button.innerHTML =
+      '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<use href="/icons.svg#' + icon + '"></use></svg>' +
+      '<span>' + label + '</span>';
     button.addEventListener('click', (event) => {
       if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
       onClick();
@@ -520,10 +523,10 @@
     const toolbar = document.createElement('div');
     toolbar.className = 'image-actions';
 
-    toolbar.appendChild(imageActionButton(hidden ? '👁 显示' : '👁 隐藏', () => {
+    toolbar.appendChild(imageActionButton('i-eye', hidden ? '显示' : '隐藏', () => {
       setImageHidden(message, !hidden, block);
     }));
-    toolbar.appendChild(imageActionButton('🗑 删除', () => {
+    toolbar.appendChild(imageActionButton('i-trash', '删除', () => {
       deleteSceneImage(message, block);
     }));
 
@@ -845,19 +848,25 @@
   function makeStepButton(text, action, key, title, id) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = text;
     button.title = title;
     button.dataset.stepAction = action;
     button.dataset.stepKey = String(key);
-    button.className = action === 'prev' || action === 'next'
-      ? 'options-pager-arrow'
-      : 'options-icon';
+    if (action === 'prev' || action === 'next') {
+      button.className = 'options-pager-arrow';
+      button.setAttribute('aria-label', title);
+      button.innerHTML =
+        '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' +
+          '<use href="/icons.svg#' + text + '"></use></svg>';
+    } else {
+      button.className = 'options-icon';
+      button.textContent = text;
+    }
     if (id) button.id = id;
     return button;
   }
 
   // 头部按钮：小符号 + 说明字（花雪一反馈光有符号认不出）
-  function makeActionButton(icon, text, action, key, title, id) {
+  function makeActionButton(iconName, text, action, key, title, id) {
     const button = document.createElement('button');
     button.type = 'button';
     button.title = title;
@@ -867,7 +876,9 @@
 
     const iconSpan = document.createElement('span');
     iconSpan.className = 'options-action-icon';
-    iconSpan.textContent = icon;
+    iconSpan.innerHTML =
+      '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<use href="/icons.svg#' + iconName + '"></use></svg>';
 
     const textSpan = document.createElement('span');
     textSpan.className = 'options-action-text';
@@ -906,11 +917,11 @@
     const pager = document.createElement('div');
     pager.className = 'options-pager';
 
-    const prev = makeStepButton('‹', 'prev', key, '上一版选项', isLatest ? 'optionsPrevBtn' : '');
+    const prev = makeStepButton('i-chevron-right', 'prev', key, '上一版选项', isLatest ? 'optionsPrevBtn' : '');
     const label = document.createElement('span');
     label.className = 'options-pager-label';
     if (isLatest) label.id = 'optionsPagerLabel';
-    const next = makeStepButton('›', 'next', key, '下一版选项', isLatest ? 'optionsNextBtn' : '');
+    const next = makeStepButton('i-chevron-right', 'next', key, '下一版选项', isLatest ? 'optionsNextBtn' : '');
 
     pager.appendChild(prev);
     pager.appendChild(label);
@@ -933,9 +944,9 @@
     actions.className = 'options-head-actions';
 
     if (isLatest) {
-      const rollback = makeActionButton('↩', '撤回', 'rollback', key, '撤回上一步', 'rollbackBtn');
-      const regenerate = makeActionButton('⟲', '换一批', 'regenerate', key, '换一批选项', 'regenerateBtn');
-      const rewrite = makeActionButton('↻', '重写这段', 'rewrite', key, '把这段旁白和选项一起重写', 'rewriteSegmentBtn');
+      const rollback = makeActionButton('i-undo', '撤回', 'rollback', key, '撤回上一步', 'rollbackBtn');
+      const regenerate = makeActionButton('i-shuffle', '换一批', 'regenerate', key, '换一批选项', 'regenerateBtn');
+      const rewrite = makeActionButton('i-refresh', '重写这段', 'rewrite', key, '把这段旁白和选项一起重写', 'rewriteSegmentBtn');
       actions.appendChild(rollback);
       actions.appendChild(regenerate);
       actions.appendChild(rewrite);
@@ -944,8 +955,8 @@
       card._refs.rewrite = rewrite;
     }
 
-    const edit = makeActionButton('✎', '改选项', 'edit', key, '编辑这一版', isLatest ? 'editOptionsBtn' : '');
-    const remove = makeActionButton('🗑', '删选项', 'delete', key, '删除这一版', isLatest ? 'deleteOptionsBtn' : '');
+    const edit = makeActionButton('i-edit', '改选项', 'edit', key, '编辑这一版', isLatest ? 'editOptionsBtn' : '');
+    const remove = makeActionButton('i-trash', '删选项', 'delete', key, '删除这一版', isLatest ? 'deleteOptionsBtn' : '');
     actions.appendChild(edit);
     actions.appendChild(remove);
 
@@ -2301,7 +2312,7 @@
       document.body.style.removeProperty('background-repeat');
       document.body.style.removeProperty('background-attachment');
       if (window.__nocturneAppBg && window.__nocturneAppBg.apply) {
-        window.__nocturneAppBg.apply(window.__nocturneAppBg.bg || '', window.__nocturneAppBg.dim || 30);
+        window.__nocturneAppBg.apply(window.__nocturneAppBg.bg || '', window.__nocturneAppBg.dim);
       } else {
         root.style.removeProperty('background');
       }

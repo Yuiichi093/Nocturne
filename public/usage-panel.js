@@ -108,18 +108,18 @@
     }
 
     const now = new Date();
-    const sameDay = date.getFullYear() === now.getFullYear()
-      && date.getMonth() === now.getMonth()
-      && date.getDate() === now.getDate();
-
     const hh = String(date.getHours()).padStart(2, '0');
     const mm = String(date.getMinutes()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const md = month + '-' + day;
 
-    if (sameDay) {
-      return '今天 ' + hh + ':' + mm;
+    // 全站统一 MM-DD HH:MM；跨年才带上年份
+    if (date.getFullYear() === now.getFullYear()) {
+      return md + ' ' + hh + ':' + mm;
     }
 
-    return (date.getMonth() + 1) + '月' + date.getDate() + '日 ' + hh + ':' + mm;
+    return date.getFullYear() + '-' + md + ' ' + hh + ':' + mm;
   }
 
   function setText(node, text) {
@@ -167,10 +167,21 @@
     if (rows.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'usage-empty';
-      empty.textContent = '这段时间还没花在什么地方。';
+      empty.textContent = '这段时间还没有用量。';
       sourcesEl.appendChild(empty);
       return;
     }
+
+    const head = document.createElement('div');
+    head.className = 'usage-source-head';
+
+    ['来源', '次数', '金额'].forEach((label) => {
+      const cell = document.createElement('span');
+      cell.textContent = label;
+      head.appendChild(cell);
+    });
+
+    sourcesEl.appendChild(head);
 
     rows.forEach((item) => {
       const row = document.createElement('div');
@@ -181,21 +192,27 @@
       name.className = 'usage-source-name';
       name.textContent = sourceName(item.source);
 
-      const meta = document.createElement('span');
-      meta.className = 'usage-source-meta';
-      meta.textContent = countText(item.calls) + ' 次 · ' + money(item.cost_yuan);
+      const calls = document.createElement('span');
+      calls.className = 'usage-source-calls';
+      calls.textContent = countText(item.calls);
+
+      const cost = document.createElement('span');
+      cost.className = 'usage-source-cost';
+      cost.textContent = money(item.cost_yuan);
 
       row.appendChild(name);
-      row.appendChild(meta);
+      row.appendChild(calls);
+      row.appendChild(cost);
       sourcesEl.appendChild(row);
     });
   }
 
   function renderSummary(data) {
     const total = (data && data.total) || {};
+    const label = RANGE_LABELS[days] || '这段时间';
 
-    setText(amountEl, (RANGE_LABELS[days] || '这段时间') + '花了 ' + money(total.cost_yuan));
-    setText(subEl, countText(total.calls) + ' 次请求 · 输入 ' + kilo(total.input_tokens)
+    setText(amountEl, money(total.cost_yuan));
+    setText(subEl, label + ' · ' + countText(total.calls) + ' 次请求 · 输入 ' + kilo(total.input_tokens)
       + ' 千 / 输出 ' + kilo(total.output_tokens) + ' 千 token');
     renderSources(data && data.by_source);
   }
@@ -203,7 +220,6 @@
   function renderFail() {
     setText(amountEl, '—');
     setText(subEl, '');
-    renderSources([]);
     if (sourcesEl) clearChildren(sourcesEl);
     setText(errorEl, '用量还没法读出来');
     if (errorEl) errorEl.hidden = false;
@@ -246,17 +262,27 @@
     source.className = 'usage-log-source';
     source.textContent = sourceName(pick(item, ['source']) || pick(item, ['kind']));
 
-    const when = document.createElement('span');
-    when.className = 'usage-log-meta';
-    when.textContent = formatWhen(pick(item, ['at', 'created_at', 'time', 'ts', 'timestamp']));
-
     top.appendChild(source);
-    top.appendChild(when);
+
+    const cost = pick(item, ['cost_yuan', 'cost', 'cost_rmb', 'price']);
+
+    if (cost !== null) {
+      const costEl = document.createElement('span');
+      costEl.className = 'usage-log-cost';
+      costEl.textContent = money(cost);
+      top.appendChild(costEl);
+    }
 
     const meta = document.createElement('div');
     meta.className = 'usage-log-meta';
 
     const bits = [];
+    const when = formatWhen(pick(item, ['at', 'created_at', 'time', 'ts', 'timestamp']));
+
+    if (when) {
+      bits.push(when);
+    }
+
     const model = pick(item, ['model']);
 
     if (model) {
@@ -272,12 +298,6 @@
 
     if (output !== null) {
       bits.push('输出 ' + kilo(output) + ' 千');
-    }
-
-    const cost = pick(item, ['cost_yuan', 'cost', 'cost_rmb', 'price']);
-
-    if (cost !== null) {
-      bits.push(money(cost));
     }
 
     meta.textContent = bits.join(' · ');
@@ -347,6 +367,7 @@
       }
     } catch (error) {
       clearChildren(logsEl);
+      logsLoaded = false;
 
       const fail = document.createElement('p');
       fail.className = 'usage-empty';
@@ -360,7 +381,9 @@
 
     logsEl.hidden = !open;
     logsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    logsToggle.textContent = open ? '收起明细' : '看最近 20 次明细';
+
+    const label = logsToggle.querySelector('.usage-more-label');
+    if (label) label.textContent = open ? '收起明细' : '看最近 20 次明细';
 
     if (open && !logsLoaded) {
       logsLoaded = true;

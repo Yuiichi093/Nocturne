@@ -1,3 +1,5 @@
+/* 首页布局模式：长按卡片进入，拖动换顺序 */
+
 .home-bg {
   background-position: center var(--home-bg-y, 50%);
 }
@@ -10,12 +12,7 @@ body.layout-mode [data-home-card] {
   cursor: grab;
 }
 
-.home-card-dragging {
-  z-index: 30 !important;
-  opacity: .9;
-  box-shadow: 0 18px 50px rgba(0,0,0,.22);
-}
-
+/* 顶部浮条：一句提示 + 次要的「添加图片」+ 唯一的「完成」 */
 .layout-banner {
   position: fixed;
   left: 12px;
@@ -25,29 +22,36 @@ body.layout-mode [data-home-card] {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--radius-panel, 16px);
   background: var(--bg);
   color: var(--ink);
   box-shadow: 0 16px 40px rgba(0,0,0,.2);
 }
 
-.layout-banner span {
+.layout-banner-text {
   flex: 1;
-  font-size: calc(11px * var(--font-scale, 1));
+  min-width: 0;
   color: var(--muted);
+  font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
   line-height: 1.5;
 }
 
 .layout-banner button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
   padding: 8px 10px;
   border: 1px solid var(--ink);
   border-radius: 12px;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .layout-banner button.primary {
@@ -74,12 +78,9 @@ body.layout-mode [data-home-card] {
   bottom: 12px;
   z-index: 190;
   display: none;
-  padding: 12px 18px calc(20px + env(safe-area-inset-bottom, 0px));
-  border: 1px solid var(--line);
-  border-radius: 28px;
-  background: var(--bg);
+  padding: 12px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-card, 26px);
   color: var(--ink);
-  box-shadow: 0 20px 60px rgba(0,0,0,.25);
 }
 
 .home-bg-sheet.open {
@@ -95,16 +96,16 @@ body.layout-mode [data-home-card] {
 }
 
 .home-bg-sheet h2 {
-  margin: 0 0 14px;
-  font-size: calc(18px * var(--font-scale, 1));
+  margin: 0 0 16px;
+  font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
   font-weight: 600;
 }
 
 .home-bg-sheet label {
   display: block;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   color: var(--muted);
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
 }
 
 .home-bg-sheet input[type="range"] {
@@ -115,88 +116,26 @@ body.layout-mode [data-home-card] {
 .home-bg-sheet-actions {
   display: flex;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .home-bg-sheet-actions button {
   flex: 1;
-  padding: 13px;
+  padding: 12px;
   border: 1px solid var(--ink);
-  border-radius: 15px;
+  border-radius: var(--radius-panel, 16px);
   background: var(--ink);
   color: var(--bg);
   font: inherit;
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .home-bg-sheet-actions button.ghost {
+  border-color: var(--line);
   background: transparent;
   color: var(--ink);
-}
-
-/* home image card */
-.home-image-card {
-  position: relative;
-  width: 100%;
-  max-width: 380px;
-  margin: 24px auto 0;
-  overflow: hidden;
-  border: 1px dashed var(--line);
-  border-radius: 22px;
-  background: var(--bg);
-}
-
-.home-image-card.ratio-1-2 { aspect-ratio: 1 / 2; }
-.home-image-card.ratio-2-1 { aspect-ratio: 2 / 1; }
-.home-image-card.ratio-2-2 { aspect-ratio: 2 / 2; }
-.home-image-card.ratio-1-1 { aspect-ratio: 1 / 1; }
-
-.home-image-card img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: none;
-}
-
-.home-image-card.has-image img {
-  display: block;
-}
-
-.home-image-empty {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  color: var(--muted);
-  font-size: calc(12px * var(--font-scale, 1));
-  line-height: 1.7;
-  text-align: center;
-}
-
-.home-image-card.has-image .home-image-empty {
-  display: none;
-}
-
-.home-image-edit {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  z-index: 2;
-  display: none;
-  padding: 8px 11px;
-  border: 1px solid rgba(255,255,255,.6);
-  border-radius: 12px;
-  background: rgba(0,0,0,.35);
-  color: #fff;
-  font: inherit;
-  font-size: calc(11px * var(--font-scale, 1));
-  backdrop-filter: blur(10px);
-}
-
-body.layout-mode .home-image-edit {
-  display: block;
 }
 
 .home-memo-item span {
@@ -205,7 +144,6 @@ body.layout-mode .home-image-edit {
   outline: none;
 }
 
-/* free home images */
 .home-content {
   position: relative;
 }
@@ -217,84 +155,27 @@ body.layout-mode .home-image-edit {
   pointer-events: none;
 }
 
-.home-float-image {
-  position: absolute;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--bg);
-  box-shadow: 0 10px 30px rgba(0,0,0,.12);
-  pointer-events: auto;
-}
-
-.home-float-image img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-}
-
-.home-float-image.ratio-1-2 { aspect-ratio: 1 / 2; }
-.home-float-image.ratio-2-1 { aspect-ratio: 2 / 1; }
-.home-float-image.ratio-2-2 { aspect-ratio: 2 / 2; }
-.home-float-image.ratio-1-1 { aspect-ratio: 1 / 1; }
-
-body.layout-mode .home-float-image {
-  cursor: grab;
-}
-
-.home-float-image.dragging {
-  z-index: 40;
-  opacity: .9;
-}
-
 .home-image-ratio-list {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .home-image-ratio-list button {
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: calc(12px * var(--font-scale, 1));
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+  line-height: 1.4;
 }
 
 .home-image-ratio-list button.active {
+  border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
-  border-color: var(--ink);
-}
-
-.home-card-dragging {
-  transition: none !important;
-}
-
-.home-float-image.dragging {
-  transition: none !important;
-}
-
-.home-float-delete {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 3;
-  display: none;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(0,0,0,.55);
-  color: #fff;
-  font-size: calc(17px * var(--font-scale, 1));
-  line-height: 1;
-}
-
-body.layout-mode .home-float-delete {
-  display: block;
+  font-weight: 500;
 }

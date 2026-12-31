@@ -19,11 +19,11 @@
       padding: 24px;
       text-align: center;
     }
-    h1 { font-size: calc(18px * var(--font-scale, 1)); font-weight: 600; margin: 0 0 8px; }
-    p { font-size: calc(14px * var(--font-scale, 1)); color: #777; line-height: 1.6; margin: 0 0 18px; }
+    h1 { font-size: var(--fs-lg, calc(20px * var(--font-scale, 1))); font-weight: 600; margin: 0 0 8px; }
+    p { font-size: var(--fs-base, calc(13px * var(--font-scale, 1))); color: #777; line-height: 1.6; margin: 0 0 18px; }
     button {
       font: inherit;
-      font-size: calc(15px * var(--font-scale, 1));
+      font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
       padding: 10px 22px;
       border: 0;
       border-radius: 999px;
@@ -31,6 +31,7 @@
       color: #fff;
     }
   </style>
+  <link rel="stylesheet" href="/ui-chrome.css">
 </head>
 <body>
   <div>

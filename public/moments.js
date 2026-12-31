@@ -71,7 +71,13 @@
     if (diff < 86400) return Math.floor(diff / 3600) + '小时前';
     if (diff < 604800) return Math.floor(diff / 86400) + '天前';
 
-    return (date.getMonth() + 1) + '月' + date.getDate() + '日';
+    const now = new Date();
+    const md = String(date.getMonth() + 1).padStart(2, '0') + '-' +
+      String(date.getDate()).padStart(2, '0');
+
+    return date.getFullYear() === now.getFullYear()
+      ? md
+      : date.getFullYear() + '-' + md;
   }
 
   function getDisplayUser() {
@@ -91,7 +97,7 @@
       <div class="moments-root">
         <section class="moments-cover" id="momentsCover">
           <div class="moments-cover-actions">
-            <button id="momentsPlusBtn" type="button">＋</button>
+            <button id="momentsPlusBtn" type="button" aria-label="发一条朋友圈" title="发一条"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-plus"></use></svg></button>
           </div>
 
           <div class="moments-user">
@@ -120,26 +126,26 @@
         <div class="ms-group">
           <button class="ms-row" id="momentAddText" type="button">
             <span class="ms-title">写点什么</span>
-            <span class="ms-chevron">›</span>
+            <span class="ms-chevron"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg></span>
           </button>
 
           <button class="ms-row" id="momentAddImage" type="button">
             <span class="ms-title">发张照片</span>
-            <span class="ms-chevron">›</span>
+            <span class="ms-chevron"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg></span>
           </button>
 
           <button class="ms-row" id="momentAddAi" type="button">
             <span class="ms-title">让角色自己发
               <span class="ms-sub">挑一个角色，让它写一条</span>
             </span>
-            <span class="ms-chevron">›</span>
+            <span class="ms-chevron"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg></span>
           </button>
         </div>
 
         <div class="ms-group">
           <button class="ms-row" id="momentAddAuto" type="button">
             <span class="ms-title">自动发布设置</span>
-            <span class="ms-chevron">›</span>
+            <span class="ms-chevron"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-chevron-right"></use></svg></span>
           </button>
         </div>
 
@@ -268,7 +274,7 @@
     const feed = $('momentsFeed');
 
     if (!moments.length) {
-      feed.innerHTML = '<div class="moments-empty">还没有朋友圈。点右上角 ＋ 发一条，或者让角色自己发。</div>';
+      feed.innerHTML = '<div class="moments-empty">还没有朋友圈。点右上角的加号发一条，或者让角色自己发。</div>';
       return;
     }
 
@@ -290,7 +296,7 @@
       const comments = Array.isArray(row.comments) ? row.comments : [];
 
       const likesHtml = likes.length
-        ? `<div class="moment-likes">♥ <strong>${likes.map(escapeHtml).join('、')}</strong></div>`
+        ? `<div class="moment-likes"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-heart"></use></svg> <strong>${likes.map(escapeHtml).join('、')}</strong></div>`
         : '';
 
       const commentsHtml = comments.length

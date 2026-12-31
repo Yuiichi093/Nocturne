@@ -28,8 +28,8 @@
     }
 
     a { color: var(--ink); }
-    h1 { margin: 8px 0 4px; font-size: calc(28px * var(--font-scale, 1)); font-weight: 500; }
-    .sub { margin: 0 0 20px; color: var(--muted); font-size: calc(12px * var(--font-scale, 1)); line-height: 1.7; }
+    h1 { margin: 8px 0 4px; font-size: var(--fs-xl, calc(28px * var(--font-scale, 1))); font-weight: 500; }
+    .sub { margin: 0 0 20px; color: var(--muted); font-size: var(--fs-sm, calc(12px * var(--font-scale, 1))); line-height: 1.7; }
 
     .tabs {
       display: grid;
@@ -67,10 +67,70 @@
       background: var(--card);
     }
 
-    h2 { margin: 0 0 14px; font-size: calc(16px * var(--font-scale, 1)); font-weight: 600; }
+    h2 { margin: 0 0 14px; font-size: var(--fs-md, calc(16px * var(--font-scale, 1))); font-weight: 600; }
 
     .field { display: grid; gap: 6px; margin-bottom: 12px; }
-    label { font-size: calc(11px * var(--font-scale, 1)); color: var(--muted); }
+    label { font-size: var(--fs-xs, calc(11px * var(--font-scale, 1))); color: var(--muted); }
+
+    .ref-picker {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin: 4px 0 2px;
+    }
+
+    .ref-thumb {
+      position: relative;
+      width: 76px;
+      height: 76px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--fill, #f0f0f0);
+    }
+
+    .ref-thumb img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .ref-remove {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, .55);
+      color: #fff;
+      line-height: 0;
+    }
+
+    .ref-remove .ui-icon {
+      width: 12px;
+      height: 12px;
+      vertical-align: 0;
+    }
+
+    .ref-empty {
+      color: var(--muted);
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+      line-height: 76px;
+    }
+
+    .ref-hint {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+      line-height: 1.6;
+    }
 
     input, textarea {
       width: 100%;
@@ -98,12 +158,7 @@
       justify-content: space-between;
       gap: 12px;
       margin: 10px 0;
-      font-size: calc(13px * var(--font-scale, 1));
-    }
-
-    .row input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
     }
 
     .actions { display: flex; gap: 8px; margin-top: 14px; }
@@ -154,7 +209,7 @@
     }
 
     .item-name {
-      font-size: calc(15px * var(--font-scale, 1));
+      font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
       font-weight: 600;
       display: flex;
       align-items: center;
@@ -165,7 +220,7 @@
     .item-meta {
       margin-top: 5px;
       color: var(--muted);
-      font-size: calc(11px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
       line-height: 1.6;
       word-break: break-all;
     }
@@ -175,12 +230,12 @@
       border: 1px solid var(--line);
       border-radius: 999px;
       color: var(--muted);
-      font-size: calc(10px * var(--font-scale, 1));
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
       font-weight: 400;
     }
 
     .item-actions { display: flex; gap: 8px; margin-top: 10px; }
-    .item-actions button { padding: 9px 12px; font-size: calc(12px * var(--font-scale, 1)); }
+    .item-actions button { padding: 9px 12px; font-size: var(--fs-sm, calc(12px * var(--font-scale, 1))); }
 
     #status {
       margin-top: 12px;
@@ -188,13 +243,13 @@
       border-radius: 14px;
       background: rgba(0,0,0,.05);
       color: var(--muted);
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
       line-height: 1.7;
       white-space: pre-wrap;
       word-break: break-all;
     }
 
-    .muted { color: var(--muted); font-size: calc(12px * var(--font-scale, 1)); }
+    .muted { color: var(--muted); font-size: var(--fs-sm, calc(12px * var(--font-scale, 1))); }
   
     .add-new-btn {
       width: 100%;
@@ -206,14 +261,25 @@
       color: var(--muted);
       font: inherit;
     }
+
+    .add-new-btn .ui-icon,
+    .field button.ghost .ui-icon { margin-right: 4px; vertical-align: -3px; }
   </style>
   <link rel="stylesheet" href="/vendor/cropper.min.css">
   <link rel="stylesheet" href="/glass.css">
   <script src="/glass-bg.js"></script>
+  <link rel="stylesheet" href="/ui-chrome.css">
 </head>
 <body>
-  <a href="/" onclick="event.preventDefault(); nocturneBack()">← 返回</a>
-  <h1>人设管理</h1>
+  <header class="page-head">
+    <button class="back ui-back" type="button" onclick="nocturneBack()" aria-label="返回上一页">
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-arrow-left"></use></svg>
+    </button>
+    <div class="page-head-copy">
+      <p class="eyebrow">角色</p>
+      <h1>人设管理</h1>
+    </div>
+  </header>
   <p class="sub">
     用户人设会作为“你”的身份；角色人设用于聊天和剧场。
     酒馆角色卡导入会在下一步接入，导入后也会出现在角色列表。
@@ -253,14 +319,14 @@
       <div class="field">
         <label>参考图（给生图模型看的样子参考，可以放多张）</label>
         <div class="ref-picker" id="pRefPicker"></div>
-        <button class="ghost" id="pRefUploadBtn" type="button">＋ 添加参考图</button>
+        <button class="ghost" id="pRefUploadBtn" type="button"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-plus"></use></svg>添加参考图</button>
         <input id="pRefFile" type="file" accept="image/*" multiple hidden>
         <p class="ref-hint">最多放 4 张会用于生图；正脸一张最有用，再加个侧脸或全身更好。</p>
       </div>
 
       <div class="row">
         <span>设为默认用户人设</span>
-        <input id="pDefault" type="checkbox">
+        <input id="pDefault" type="checkbox" class="ui-switch">
       </div>
 
       <div class="actions">
@@ -276,7 +342,7 @@
       <div id="personaList">加载中...</div>
     </div>
 
-    <button class="add-new-btn" id="addPersonaBtn" type="button">+ 添加用户人设</button>
+    <button class="add-new-btn" id="addPersonaBtn" type="button"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-plus"></use></svg>添加用户人设</button>
   </div>
 
   <div class="panel" id="characterPanel">
@@ -328,7 +394,7 @@
       <div class="field">
         <label>参考图（给生图模型看的外貌参考，可以放多张）</label>
         <div class="ref-picker" id="cRefPicker"></div>
-        <button class="ghost" id="cRefUploadBtn" type="button">＋ 添加参考图</button>
+        <button class="ghost" id="cRefUploadBtn" type="button"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-plus"></use></svg>添加参考图</button>
         <input id="cRefFile" type="file" accept="image/*" multiple hidden>
         <p class="ref-hint">最多放 4 张会用于生图；正脸一张最有用，再加个侧脸或全身更好。</p>
       </div>
@@ -354,7 +420,7 @@
       <div id="characterList">加载中...</div>
     </div>
 
-    <button class="add-new-btn" id="addCharacterBtn" type="button">+ 添加角色人设</button>
+    <button class="add-new-btn" id="addCharacterBtn" type="button"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-plus"></use></svg>添加角色人设</button>
   </div>
 
   <script>
@@ -552,7 +618,9 @@
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'ref-remove';
-        remove.textContent = '×';
+        remove.innerHTML =
+          '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' +
+          '<use href="/icons.svg#i-close"></use></svg>';
         remove.setAttribute('aria-label', '移除这张参考图');
         remove.addEventListener('click', () => {
           refs.splice(index, 1);

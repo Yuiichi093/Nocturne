@@ -12,7 +12,7 @@
       background: #fff;
       border-radius: 14px;
       padding: 10px 14px;
-      font-size: calc(13px * var(--font-scale, 1));
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
       line-height: 1.5;
       word-break: break-all;
     }
@@ -28,20 +28,35 @@
       margin-top: 4px;
       color: #666;
       font-family: ui-monospace, monospace;
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
     }
+
+    body { padding: 18px 18px calc(30px + var(--safe-bottom, 0px)); }
+    .page-body { padding: 0; }
+    .settings-card {
+      padding: 18px;
+      margin-bottom: 16px;
+      border-radius: 22px;
+    }
+    .settings-card h2 {
+      margin: 0 0 12px;
+      font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
+      font-weight: 600;
+    }
+    #diagRetry { width: auto; margin-top: 12px; padding: 10px 16px; }
   </style>
   <link rel="stylesheet" href="/glass.css">
   <script src="/glass-bg.js"></script>
+  <link rel="stylesheet" href="/ui-chrome.css">
 </head>
 <body>
-  <header class="app-header">
-    <div>
+  <header class="page-head">
+    <a class="back ui-back" href="/index.html" aria-label="返回首页">
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-arrow-left"></use></svg>
+    </a>
+    <div class="page-head-copy">
       <p class="eyebrow">诊断</p>
       <h1>自检</h1>
-    </div>
-    <div class="header-side">
-      <a class="ghost-btn" href="/index.html">返回</a>
     </div>
   </header>
 
@@ -54,7 +69,7 @@
     <section class="settings-card">
       <h2>接口</h2>
       <div class="diag-list" id="diagList">检测中…</div>
-      <button class="ghost-btn" id="diagRetry" type="button" style="margin-top:12px">重新检测</button>
+      <button class="ghost-btn" id="diagRetry" type="button">重新检测</button>
     </section>
   </main>
 

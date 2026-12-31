@@ -100,28 +100,23 @@
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const diff = Math.round((today - day) / 86400000);
-    const time = date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
+    const pad = (n) => String(n).padStart(2, '0');
+    const time = pad(date.getHours()) + ':' + pad(date.getMinutes());
 
     if (diff === 0) return '今天 ' + time;
     if (diff === 1) return '昨天 ' + time;
 
-    return date.getFullYear() + '年' +
-      (date.getMonth() + 1) + '月' +
-      date.getDate() + '日';
+    const md = pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+    return date.getFullYear() === now.getFullYear()
+      ? md
+      : date.getFullYear() + '-' + md;
   }
 
   function formatBubbleTime(value) {
     const date = parseDate(value);
     if (!date) return '';
-    return date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
+    return String(date.getHours()).padStart(2, '0') + ':' +
+      String(date.getMinutes()).padStart(2, '0');
   }
 
   function contrastColor(hex) {
@@ -336,7 +331,7 @@
     row.className = 'message-row system';
     row.style.cssText =
       'display:block;padding:28px 16px;text-align:center;' +
-      'color:#8a8a8a;font-size:14px;line-height:1.9;';
+      'color:#8a8a8a;font-size:13px;line-height:1.9;';
 
     const text = document.createElement('div');
     text.textContent = '加载失败：' + (message || '连不上服务') + '。';

@@ -2,11 +2,26 @@
 // 设置存在 /api/settings/ui 的 app_bg / app_bg_dim 里。
 // 图直接写在 body 的内联 style 里，不走 CSS 变量的层叠，省得被别的规则盖掉。
 (function () {
+  // 压暗 0 是合法值：只有缺失 / 非数字才回落到 30，别把 0 当「没填」
+  function normalizeDim(dim) {
+    var value = Number(dim);
+    return isFinite(value) ? value : 30;
+  }
+
+  // 应用即记下。上传 / 清除 / 调压暗后马上跳去别的页面，
+  // 那边第一帧就拿最新的图和压暗值，而不是上一次的缓存。
+  function remember(bg, dim) {
+    try {
+      localStorage.setItem('nocturne-bg-cache', JSON.stringify({ bg: bg, dim: dim }));
+    } catch (e) {}
+  }
+
   // 把背景先铺到 <html> 上：body 还没解析出来时页面也有图，
   // 而且 html.app-bg-on 的毛玻璃规则从第一帧就生效，不会再闪一帧老样式。
   function applyRoot(bg, dim) {
     var root = document.documentElement;
     if (!root) return;
+    dim = normalizeDim(dim);
 
     if (bg) {
       root.style.setProperty(
@@ -30,6 +45,15 @@
 
   function apply(bg, dim) {
     var body = document.body;
+
+    dim = normalizeDim(dim);
+    bg = bg || '';
+
+    remember(bg, dim);
+    if (window.__nocturneAppBg) {
+      window.__nocturneAppBg.bg = bg;
+      window.__nocturneAppBg.dim = dim;
+    }
 
     if (!body) {
       applyRoot(bg, dim);
@@ -57,6 +81,9 @@
 
     applyRoot(bg, dim);
   }
+
+  // 先挂上：剧场页等其它脚本在 load() 之前就会拿它恢复全站背景
+  window.__nocturneAppBg = { bg: '', dim: 30, apply: apply };
 
   // 全站字体：中文和英文要分开说，不然中文全是默认黑体。
   // OPPO Serif SC 装在系统里但没登记进 fonts.xml，只能 local() 点名要它。
@@ -269,17 +296,12 @@
       .then(function (data) {
         var settings = (data && data.settings) || {};
         var bg = settings.app_bg || '';
-        var dim = Number(settings.app_bg_dim);
-        if (!isFinite(dim)) dim = 30;
-        // 存一份，下次进页面先拿它铺上，不用等接口回来
-        try {
-          localStorage.setItem('nocturne-bg-cache', JSON.stringify({ bg: bg, dim: dim }));
-        } catch (e) {}
+        var dim = normalizeDim(settings.app_bg_dim);
+        // apply() 里会同步写缓存和 window.__nocturneAppBg，不用再重复一遍
         apply(bg, dim);
         applyFont(settings.app_font || 'system');
         applySize(settings.app_font_size);
         applyWeight(settings.app_font_weight);
-        window.__nocturneAppBg = { bg: bg, dim: dim, apply: apply };
         var fontSelect = document.getElementById('appFont');
         if (fontSelect) fontSelect.value = settings.app_font || 'system';
       })
@@ -378,7 +400,7 @@
           return save({ app_bg: data.url }).then(function (saved) {
             var settings = (saved && saved.settings) || {};
             if (status) status.textContent = '换好了';
-            apply(settings.app_bg || data.url, Number(settings.app_bg_dim) || 30);
+            apply(settings.app_bg || data.url, normalizeDim(settings.app_bg_dim));
           });
         })
         .catch(function (error) {
@@ -395,7 +417,7 @@
           .then(function (saved) {
             var settings = (saved && saved.settings) || {};
             if (status) status.textContent = '已经换回纯色';
-            apply('', Number(settings.app_bg_dim) || 30);
+            apply('', normalizeDim(settings.app_bg_dim));
           })
           .catch(function (error) {
             if (status) status.textContent = '失败：' + (error && error.message);
@@ -412,7 +434,6 @@
         save({ app_bg_dim: value }).then(function () {
           var current = window.__nocturneAppBg || { bg: '' };
           apply(current.bg || '', value);
-          if (window.__nocturneAppBg) window.__nocturneAppBg.dim = value;
         }).catch(function () {});
       });
     }
@@ -422,7 +443,7 @@
       .then(function (response) { return response.json(); })
       .then(function (data) {
         var settings = (data && data.settings) || {};
-        if (dim) dim.value = Number(settings.app_bg_dim) || 30;
+        if (dim) dim.value = normalizeDim(settings.app_bg_dim);
         if (status) {
           status.textContent = settings.app_bg
             ? '正在用这张图铺满所有页面。'
@@ -438,7 +459,12 @@
   function applyCachedBg() {
     try {
       var cached = JSON.parse(localStorage.getItem('nocturne-bg-cache') || 'null');
-      if (cached && cached.bg) apply(cached.bg, Number(cached.dim) || 0);
+      if (!cached) return;
+      if (cached.bg) {
+        apply(cached.bg, cached.dim);
+      } else if (window.__nocturneAppBg) {
+        window.__nocturneAppBg.dim = normalizeDim(cached.dim);
+      }
     } catch (e) {}
   }
 

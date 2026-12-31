@@ -26,7 +26,12 @@ html[data-theme="dark"] {
     0 10px 28px rgba(0, 0, 0, 0.42);
 }
 
-/* 底色上叠一层很淡的彩色光斑，玻璃才有东西可透 */
+/* 滚动条占位固定，切页时内容不会横向跳一下 */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* 底色上只叠一层很淡的中性明暗，不再用彩色光斑；玻璃有东西可透就行 */
 html,
 body {
   background-color: var(--bg);
@@ -34,18 +39,25 @@ body {
 
 body {
   background-image:
-    radial-gradient(1100px 640px at 8% -10%, rgba(122, 162, 255, 0.15), transparent 62%),
-    radial-gradient(900px 560px at 94% 2%, rgba(255, 176, 208, 0.14), transparent 62%),
-    radial-gradient(860px 620px at 46% 108%, rgba(150, 226, 205, 0.13), transparent 62%);
+    radial-gradient(1100px 640px at 8% -10%, rgba(255, 255, 255, 0.6), transparent 62%),
+    radial-gradient(900px 560px at 94% 2%, rgba(0, 0, 0, 0.035), transparent 62%),
+    radial-gradient(860px 620px at 46% 108%, rgba(0, 0, 0, 0.05), transparent 62%);
   background-attachment: fixed;
   background-repeat: no-repeat;
 }
 
 html[data-theme="dark"] body {
   background-image:
-    radial-gradient(1100px 640px at 8% -10%, rgba(84, 112, 214, 0.22), transparent 62%),
-    radial-gradient(900px 560px at 94% 2%, rgba(152, 92, 142, 0.18), transparent 62%),
-    radial-gradient(860px 620px at 46% 108%, rgba(62, 162, 152, 0.14), transparent 62%);
+    radial-gradient(1100px 640px at 8% -10%, rgba(255, 255, 255, 0.065), transparent 62%),
+    radial-gradient(900px 560px at 94% 2%, rgba(255, 255, 255, 0.035), transparent 62%),
+    radial-gradient(860px 620px at 46% 108%, rgba(0, 0, 0, 0.4), transparent 62%);
+}
+
+/* 切页只换 display，不做 opacity / transform 动画：
+   祖先一有这种动画，里面的 backdrop-filter 就会在动画帧里采样不到底板。
+   index.html 已去掉 .page 动画；这里再兜一层，别让旧样式表把它带回来。 */
+.page {
+  animation: none;
 }
 
 /* ---------- 卡片 / 面板 ---------- */
@@ -59,7 +71,6 @@ html[data-theme="dark"] body {
 .list-card,
 .script-card,
 .session-card,
-.model-item,
 .world-card,
 .identity-card,
 .persona-card,
@@ -67,24 +78,13 @@ html[data-theme="dark"] body {
 .feed-card,
 .moment-card,
 .usage-card,
-.regen-card,
-.suggest-card,
 .picker-sheet,
-.picker-item,
 .category-block,
 .note-card,
 .home-note-card,
 .form-card,
 .settings-card,
-.recover-block,
-.reset-panel,
 .placeholder-card,
-.diag-row,
-.memory-row,
-.search-row,
-.option-custom,
-.chapter-row,
-.history-step,
 .alert {
   border: 1px solid var(--glass-border);
   background: var(--glass-bg-strong);
@@ -100,7 +100,6 @@ html[data-theme="dark"] body {
 .header,
 .toolbar,
 .composer,
-.composer-main,
 .continue-bar,
 .chat-header,
 .play-header,
@@ -109,9 +108,7 @@ html[data-theme="dark"] body {
 .action-bar,
 .confirm-bar,
 .selection-bar,
-.tabs,
-.home-widgets,
-.chat-side {
+.tabs {
   border-color: var(--glass-line);
   background: var(--glass-bg);
   backdrop-filter: blur(26px) saturate(180%);
@@ -211,12 +208,9 @@ html[data-theme="dark"] .home-overlay {
 .popover,
 .popup,
 .list-card,
-.model-item,
 .persona-card,
 .usage-card,
-.suggest-card,
 .note-card,
-.recover-block,
 .alert {
   border-radius: var(--glass-radius, 16px);
 }
@@ -239,16 +233,41 @@ html[data-theme="dark"] .home-overlay {
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
 }
 
-/* 卡片内的小按钮不用再加玻璃，避免一层套一层 */
+/* 卡片、浮层和工具条里的小按钮不再叠第二层玻璃，避免一层套一层 */
 .card button,
 .sheet button,
+.menu-sheet button,
+.chat-sheet button,
+.picker-sheet button,
+.home-bg-sheet button,
+.moment-sheet button,
+.variant-sheet button,
 .model-item button,
 .panel button,
 .script-card button,
+.continue-bar button,
+.composer button,
+.settings-card button,
+.home-note-card button,
+.form-card button,
+.category-block button,
+.session-card button,
+.identity-card button,
+.world-card button,
+.list-card button,
+.modal button,
+.dialog button,
 .sheet-btn,
 .option-item,
 .ghost,
 .ghost.small {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 登录页的标签条在卡片里；卡片本身已经是玻璃，这里不再叠一层 */
+.card .tabs {
+  background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -272,7 +291,6 @@ html.app-bg-on .modal,
 html.app-bg-on .list-card,
 html.app-bg-on .script-card,
 html.app-bg-on .session-card,
-html.app-bg-on .model-item,
 html.app-bg-on .world-card,
 html.app-bg-on .identity-card,
 html.app-bg-on .persona-card,
@@ -280,24 +298,13 @@ html.app-bg-on .profile-card,
 html.app-bg-on .feed-card,
 html.app-bg-on .moment-card,
 html.app-bg-on .usage-card,
-html.app-bg-on .regen-card,
-html.app-bg-on .suggest-card,
 html.app-bg-on .picker-sheet,
-html.app-bg-on .picker-item,
 html.app-bg-on .category-block,
 html.app-bg-on .note-card,
 html.app-bg-on .home-note-card,
 html.app-bg-on .form-card,
 html.app-bg-on .settings-card,
-html.app-bg-on .recover-block,
-html.app-bg-on .reset-panel,
 html.app-bg-on .placeholder-card,
-html.app-bg-on .diag-row,
-html.app-bg-on .memory-row,
-html.app-bg-on .search-row,
-html.app-bg-on .option-custom,
-html.app-bg-on .chapter-row,
-html.app-bg-on .history-step,
 html.app-bg-on .alert,
 html.app-bg-on .topbar,
 html.app-bg-on .app-header,
@@ -323,7 +330,6 @@ html[data-theme="dark"].app-bg-on .modal,
 html[data-theme="dark"].app-bg-on .list-card,
 html[data-theme="dark"].app-bg-on .script-card,
 html[data-theme="dark"].app-bg-on .session-card,
-html[data-theme="dark"].app-bg-on .model-item,
 html[data-theme="dark"].app-bg-on .world-card,
 html[data-theme="dark"].app-bg-on .identity-card,
 html[data-theme="dark"].app-bg-on .persona-card,
@@ -331,24 +337,13 @@ html[data-theme="dark"].app-bg-on .profile-card,
 html[data-theme="dark"].app-bg-on .feed-card,
 html[data-theme="dark"].app-bg-on .moment-card,
 html[data-theme="dark"].app-bg-on .usage-card,
-html[data-theme="dark"].app-bg-on .regen-card,
-html[data-theme="dark"].app-bg-on .suggest-card,
 html[data-theme="dark"].app-bg-on .picker-sheet,
-html[data-theme="dark"].app-bg-on .picker-item,
 html[data-theme="dark"].app-bg-on .category-block,
 html[data-theme="dark"].app-bg-on .note-card,
 html[data-theme="dark"].app-bg-on .home-note-card,
 html[data-theme="dark"].app-bg-on .form-card,
 html[data-theme="dark"].app-bg-on .settings-card,
-html[data-theme="dark"].app-bg-on .recover-block,
-html[data-theme="dark"].app-bg-on .reset-panel,
 html[data-theme="dark"].app-bg-on .placeholder-card,
-html[data-theme="dark"].app-bg-on .diag-row,
-html[data-theme="dark"].app-bg-on .memory-row,
-html[data-theme="dark"].app-bg-on .search-row,
-html[data-theme="dark"].app-bg-on .option-custom,
-html[data-theme="dark"].app-bg-on .chapter-row,
-html[data-theme="dark"].app-bg-on .history-step,
 html[data-theme="dark"].app-bg-on .alert,
 html[data-theme="dark"].app-bg-on .topbar,
 html[data-theme="dark"].app-bg-on .app-header,

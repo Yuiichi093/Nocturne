@@ -41,12 +41,12 @@
       border-radius: 50%;
       background: transparent;
       color: var(--ink);
-      font-size: calc(18px * var(--font-scale, 1));
+      font-size: var(--fs-lg, calc(20px * var(--font-scale, 1)));
     }
 
     h1 {
       margin: 0;
-      font-size: calc(28px * var(--font-scale, 1));
+      font-size: var(--fs-xl, calc(28px * var(--font-scale, 1)));
       font-weight: 500;
     }
 
@@ -60,14 +60,14 @@
 
     .card h2 {
       margin: 0 0 8px;
-      font-size: calc(16px * var(--font-scale, 1));
+      font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
       font-weight: 600;
     }
 
     .card p {
       margin: 0 0 14px;
       color: var(--muted);
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
       line-height: 1.8;
     }
 
@@ -90,6 +90,15 @@
       margin-top: 10px;
     }
 
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 10px 0;
+      font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+    }
+
     #restoreFile {
       display: none;
     }
@@ -100,17 +109,18 @@
       border-radius: 14px;
       background: rgba(0,0,0,.05);
       color: var(--muted);
-      font-size: calc(12px * var(--font-scale, 1));
+      font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
       line-height: 1.7;
       white-space: pre-wrap;
     }
   </style>
   <link rel="stylesheet" href="/glass.css">
   <script src="/glass-bg.js"></script>
+  <link rel="stylesheet" href="/ui-chrome.css">
 </head>
 <body>
   <header>
-    <button class="back" onclick="nocturneBack()" type="button">‹</button>
+    <button class="back ui-back" onclick="nocturneBack()" type="button" aria-label="返回上一页"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#i-arrow-left"></use></svg></button>
     <h1>备份与恢复</h1>
   </header>
 
@@ -121,9 +131,9 @@
       默认<strong>不包含 API Key</strong>：备份文件会存到手机的「下载」目录，
       那里别的 App 也能读，所以不该把密钥一起放进去。恢复后到「模型设置」重新填一次就行。
     </p>
-    <div class="row" style="display:flex;align-items:center;justify-content:space-between;margin:10px 0;">
+    <div class="switch-row">
       <span>连 API Key 一起备份（不推荐）</span>
-      <input id="withKeys" type="checkbox">
+      <input id="withKeys" type="checkbox" class="ui-switch">
     </div>
     <a class="btn" id="downloadBtn" href="/api/backup/download">下载备份文件</a>
   </div>

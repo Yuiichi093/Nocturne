@@ -3,12 +3,48 @@
 /* 这块里的元素自己设了 display，UA 的 [hidden] 打不过，必须显式兜一下 */
 .home-free-note [hidden] { display: none !important; }
 
+/* 首页的卡片（最近动态 / 备忘录）在 moments.css 里有基础样式，这里统一圆角与字号 */
+.home-note-card {
+  padding: 20px;
+  border-radius: var(--radius-card, 26px);
+}
+
+.home-note-head { margin-bottom: 8px; }
+
+.home-note-head h3 {
+  font-size: var(--fs-md, calc(16px * var(--font-scale, 1)));
+  font-weight: 600;
+}
+
+.home-note-head span {
+  font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
+  font-variant-numeric: tabular-nums;
+}
+
+.home-note-item {
+  gap: 8px;
+  padding: 8px 0;
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+  line-height: 1.6;
+}
+
+.home-memo-item {
+  gap: 10px;
+  padding: 8px 0;
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
+}
+
+.home-empty {
+  padding: 8px 0;
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
+}
+
 .home-free-note {
   position: relative;
   width: 100%;
-  padding: 16px 18px;
+  padding: 20px;
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: var(--radius-card, 26px);
   background: var(--card);
   color: var(--ink);
   box-shadow: 0 10px 26px rgba(0, 0, 0, .06);
@@ -21,7 +57,7 @@ html[data-theme="dark"] .home-free-note {
 
 .home-free-note-text {
   margin: 0;
-  font-size: calc(14px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   line-height: 1.9;
   white-space: pre-wrap;
   word-break: break-word;
@@ -37,7 +73,7 @@ html[data-theme="dark"] .home-free-note {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   line-height: 1.9;
   text-align: left;
   cursor: text;
@@ -45,19 +81,19 @@ html[data-theme="dark"] .home-free-note {
 
 .home-free-note-edit {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .home-free-note-edit textarea {
   width: 100%;
   min-height: 96px;
-  padding: 11px 13px;
+  padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--bg);
   color: var(--ink);
   font: inherit;
-  font-size: calc(14px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
   line-height: 1.9;
   outline: none;
   resize: vertical;
@@ -70,18 +106,18 @@ html[data-theme="dark"] .home-free-note {
 
 .home-free-note-aligns button {
   flex: 1;
-  padding: 9px 10px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: calc(13px * var(--font-scale, 1));
+  font-size: var(--fs-sm, calc(12px * var(--font-scale, 1)));
 }
 
 .home-free-note-aligns button.active {
   border-color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .home-free-note-actions {
@@ -91,13 +127,13 @@ html[data-theme="dark"] .home-free-note {
 
 .home-free-note-actions button {
   flex: 1;
-  padding: 11px 12px;
+  padding: 12px;
   border: 1px solid var(--ink);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--ink);
   color: var(--bg);
   font: inherit;
-  font-size: calc(14px * var(--font-scale, 1));
+  font-size: var(--fs-base, calc(13px * var(--font-scale, 1)));
 }
 
 .home-free-note-actions button.ghost {
