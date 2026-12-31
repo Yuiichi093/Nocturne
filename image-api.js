@@ -75,6 +75,27 @@ function register(app, db) {
     return [clean + '/v1' + tail, clean + tail];
   }
 
+  // 中转 / 站点回了一整个网页（HTML）当错误页：多半是地址给错了，
+  // 或者那条路径被拦下来了。给一句看得懂的话，别把 <!doctype...> 整段贴给用户
+  function looksLikeHtml(text, contentType) {
+    const type = String(contentType || '').toLowerCase();
+    if (/text\/html|application\/xhtml/i.test(type)) return true;
+
+    const head = String(text || '').replace(/^\uFEFF/, '').trim().slice(0, 64).toLowerCase();
+    return /^<!doctype|^<html|^<head|^<body|^<!--/.test(head);
+  }
+
+  function htmlPageTitle(text) {
+    const match = String(text || '').match(/<title[^>]*>([\s\S]{0,120}?)<\/title>/i);
+    return match ? cleanText(match[1]) : '';
+  }
+
+  function htmlErrorText(text) {
+    const title = htmlPageTitle(text).slice(0, 60);
+    return '生图接口返回了一个网页（HTML' + (title ? '，标题「' + title + '」' : '') +
+      '），不是图片数据：多半是 Base URL 不对，或者那条路径被站点拦住了';
+  }
+
   // 看文件头认格式：不以 PNG/JPEG/WebP 开头的基本都是坏图或错误页
   function sniffImageExt(buffer) {
     if (!buffer || buffer.length < 12) return '';
@@ -704,7 +725,11 @@ function register(app, db) {
           return { url: saveImage(image.buffer, image.ext) };
         }
 
-        throw new Error(naiErrorText(buffer.toString('utf8')) || 'NAI 生图返回里没有图片');
+        const plain = buffer.toString('utf8');
+
+        throw new Error(looksLikeHtml(plain, response.headers.get('content-type'))
+          ? htmlErrorText(plain)
+          : (naiErrorText(plain) || 'NAI 生图返回里没有图片'));
       } catch (error) {
         if (error.name === 'AbortError') {
           throw new Error('NAI 生图超时');
@@ -758,7 +783,9 @@ function register(app, db) {
             // 这个地址已经通了（只是拒了带图请求），别再换别的地址重提，免得排队两单
             lastError = response.status === 404 || response.status === 405
               ? '这家不接受带参考图的请求（HTTP ' + response.status + '）'
-              : text.slice(0, 160);
+              : (looksLikeHtml(text, response.headers.get('content-type'))
+                ? '接口返回了一个网页（HTTP ' + response.status + '），不是图片数据'
+                : text.slice(0, 160));
             break;
           }
 
@@ -767,6 +794,11 @@ function register(app, db) {
 
           const first = data && data.data && data.data[0];
           const links = data ? collectImageLinks(data) : [];
+
+          if (looksLikeHtml(text, response.headers.get('content-type'))) {
+            lastError = '接口返回了一个网页（HTML），不是图片数据（Base URL 可能不对）';
+            break;
+          }
 
           if (first && first.url) {
             const imageResponse = await fetch(first.url);
@@ -1007,10 +1039,15 @@ function register(app, db) {
                 }
               }
 
-              attemptErrors.push(field + '(' + picked.length + '张)：参考图接口返回格式不认识');
+              attemptErrors.push(field + '(' + picked.length + '张)：' +
+                (looksLikeHtml(text, response.headers.get('content-type'))
+                  ? '接口返回了一个网页，不是图片数据（Base URL 可能不对）'
+                  : '参考图接口返回格式不认识'));
             } else {
               attemptErrors.push(field + '(' + picked.length + '张)：' +
-                (truncated(text) || ('HTTP ' + response.status)));
+                (looksLikeHtml(text, response.headers.get('content-type'))
+                  ? '接口返回了一个网页（HTTP ' + response.status + '），不是图片数据'
+                  : (truncated(text) || ('HTTP ' + response.status))));
             }
           } catch (error) {
             if (error.name === 'AbortError') throw new Error('生图超时');
@@ -1069,7 +1106,9 @@ function register(app, db) {
         const text = await response.text();
 
         if (!response.ok) {
-          genError = text.slice(0, 400);
+          genError = looksLikeHtml(text, response.headers.get('content-type'))
+            ? htmlErrorText(text) + '（HTTP ' + response.status + '）'
+            : text.slice(0, 400);
 
           if (response.status === 404 || response.status === 405) continue;
 
@@ -1091,7 +1130,9 @@ function register(app, db) {
         }
 
         if (!first && !links.length && !taskId) {
-          throw new Error('返回里没有图片数据：' + text.slice(0, 200));
+          throw new Error(looksLikeHtml(text, response.headers.get('content-type'))
+            ? htmlErrorText(text)
+            : '返回里没有图片数据：' + text.slice(0, 200));
         }
 
         generationOk = true;
@@ -1174,11 +1215,15 @@ function register(app, db) {
             break;
           }
 
-          editError = '接口通了但没返回图：' + text.slice(0, 200);
+          editError = looksLikeHtml(text, response.headers.get('content-type'))
+            ? htmlErrorText(text)
+            : '接口通了但没返回图：' + text.slice(0, 200);
           continue;
         }
 
-        editError = text.slice(0, 300);
+        editError = looksLikeHtml(text, response.headers.get('content-type'))
+          ? htmlErrorText(text) + '（HTTP ' + response.status + '）'
+          : text.slice(0, 300);
 
         if (response.status === 404 || response.status === 405) {
           editError = '这家没有 /images/edits 接口';
@@ -1298,9 +1343,11 @@ function register(app, db) {
 
           if (!first) {
             const brief = cleanText(text).slice(0, 160);
-            throw new Error('生图接口返回里没有图片' +
-              (brief ? '：' + brief : '（接口回 200，但 data 是空的）') +
-              '。可以到「模型设置」里点测试看接口原话');
+            throw new Error(looksLikeHtml(text, response.headers.get('content-type'))
+              ? htmlErrorText(text) + '。可以到「模型设置」里点测试看接口原话'
+              : '生图接口返回里没有图片' +
+                (brief ? '：' + brief : '（接口回 200，但 data 是空的）') +
+                '。可以到「模型设置」里点测试看接口原话');
           }
 
           if (first.b64_json) {
@@ -1324,7 +1371,9 @@ function register(app, db) {
           throw new Error('生图接口返回格式不认识');
         }
 
-        lastError = text.slice(0, 300);
+        lastError = looksLikeHtml(text, response.headers.get('content-type'))
+          ? htmlErrorText(text) + '（HTTP ' + response.status + '）'
+          : text.slice(0, 300);
 
         // 404 / 405 多半是路径不对，换下一个候选地址
         if (response.status !== 404 && response.status !== 405) {

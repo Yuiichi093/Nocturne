@@ -1516,6 +1516,12 @@
       return '这家中转不认这个模型名（' + raw.slice(0, 60) + '），去「模型设置」里换个名字';
     }
 
+    // 中转回了整页 HTML（<!doctype html>…），不是图片：只说人话，别把网页源码贴出来
+    if (/<!doctype\s+html|<html[\s>]/i.test(raw)) {
+      return '生图接口返回的是一个网页（HTML），不是图片：多半是 Base URL 填错了，' +
+        '或者这条路径被站点拦住了。去「模型设置」里核对地址再试';
+    }
+
     if (/content[ _]policy|safety system|moderation_blocked/i.test(raw)) {
       const code = /moderation_blocked/i.test(raw)
         ? 'moderation_blocked'
