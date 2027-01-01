@@ -765,6 +765,20 @@ function register(app, db) {
 
     if (characterRefs.length) inner.character_references = characterRefs;
 
+    // 多张参考图时试着用「多角色 + 坐标」把两张脸物理分开：
+    // 官方文档没写 character_references 和 characters 怎么对应，这里只做
+    // 一次尝试：给每张参考图配一个角色条目，左右错开摆，免得模型把两张脸揉成一个人。
+    // （V4.5 只认英文提示词，角色提示里只放 Character A/B 这种短标签。）
+    if (usableRefs.length > 1 && /^nai-diffusion-4-5-/i.test(model)) {
+      const layout = ['B2', 'D4', 'A2', 'E4', 'A4', 'E2'];
+      inner.use_coords = true;
+      inner.characters = usableRefs.slice(0, layout.length).map((ref, index) => ({
+        prompt: 'Character ' + String.fromCharCode(65 + index) +
+          (ref.label ? ', ' + String(ref.label).replace(/[^\x20-\x7e]/g, ' ').replace(/\s+/g, ' ').trim() : ''),
+        position: layout[index]
+      }));
+    }
+
     const body = {
       model,
       messages: [{ role: 'user', content: JSON.stringify(inner) }],
