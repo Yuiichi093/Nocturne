@@ -1527,6 +1527,16 @@
         '（例如：a red apple on a white table, simple background）';
     }
 
+    if (/请上传一个 image 文件|image is required|缺少.*image/i.test(raw)) {
+      return '参考图没被中转认出来：它说「请上传一个 image 文件」。' +
+        '这张图还是画出来了，但没带上你的设定图。';
+    }
+
+    if (/NovelAI 返回了内部错误/i.test(raw)) {
+      return '中转那边 NovelAI 接口报内部错误，参考图这次没走通。' +
+        '这张图是退回纯文字画的，没有带上设定图。';
+    }
+
     if (/content[ _]policy|safety system|moderation_blocked/i.test(raw)) {
       const code = /moderation_blocked/i.test(raw)
         ? 'moderation_blocked'

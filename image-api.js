@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const { prepareV45Reference } = require('./nai-ref-image');
 
 function register(app, db) {
   // 每个账号的图片目录不一样，只能在请求上下文里现取；
@@ -250,6 +251,11 @@ function register(app, db) {
         /prompt|提示词/i.test(text)) {
       return '这个模型只接受英文提示词：把画面描述换成英文标签或英文句子再试' +
         '（例如：a red apple on a white table, simple background）';
+    }
+
+    if (/Error encoding v4 director references|director reference|non-200 response: 400/i.test(text)) {
+      return 'NAI 精准参考要求参考图是固定画布（1024×1536 / 1536×1024 / 1472×1472），' +
+        '图没对上尺寸就被拒了；已自动缩放重试过一次还不行的话，换张方形或竖版图再试';
     }
 
     return text;
@@ -656,7 +662,14 @@ function register(app, db) {
 
     for (const ref of usableRefs) {
       try {
-        images.push(fs.readFileSync(ref.file).toString('base64'));
+        const raw = fs.readFileSync(ref.file);
+        // NAI V4.5 的精准参考只收三种画布；别的尺寸会被站点拒掉，
+        // 所以先等比缩放、居中贴到最近的画布（黑底）再发。
+        const prepared = /^nai-diffusion-4-5-/i.test(model)
+          ? prepareV45Reference(raw)
+          : null;
+
+        images.push((prepared || raw).toString('base64'));
       } catch (e) {
         // 文件不在了就跳过，别让整张图都生不出来
       }
@@ -978,7 +991,9 @@ function register(app, db) {
     // 有些中转会当成重复参数直接 400，所以改成两次尝试：
     // 第一次所有参考图都用 image，失败再全部用 image[]。
     // 有的家（Agnes 这类）只认单数 image 且一次只能一张，多张会 400；
-    // 所以按「全部一起 / 只第一张」×「image / image[]」四种组合依次试
+    // 所以按「全部一起 / 只第一张」×「image / image[]」四种组合依次试。
+    // new-api 这类中转还会把原样的转发请求当成没带文件，报「请上传一个 image 文件」，
+    // 所以 file 上传失败时再补一次「JSON 里 image 字段是参考图的名字」的写法
     const fieldVariants = ['image', 'image[]'];
     let lastError = '';
 
@@ -987,105 +1002,134 @@ function register(app, db) {
       ? [refs.slice(0, 1)]
       : (refs.length > 1 ? [refs, refs.slice(0, 1)] : [refs]);
 
+    // 发一次 multipart 带图请求，成功就返回图片地址；失败返回一句精简的错因
+    const sendReferenceOnce = async (url, picked, field, jsonReference) => {
+      if (!picked.length) return { done: true, error: '' };
+
+      const form = new FormData();
+      const chosenPrompt = picked.length < refs.length
+        ? referencePrompt + referenceSheetFallback(refs)
+        : referencePrompt;
+
+      if (jsonReference) {
+        // new-api 这类中转：multipart 里 image 字段写成参考图的“名字”，
+        // 文件用真正的 multipart part 上传，JSON 由中转自己拼
+        form.append('image', picked.length === 1 ? picked[0].name : JSON.stringify(picked.map((ref) => ref.name)));
+      } else {
+        picked.forEach((ref) => {
+          const raw = fs.readFileSync(ref.file);
+          const buffer = /^nai-diffusion-4-5-/i.test(cleanText(modelRow.model))
+            ? (prepareV45Reference(raw) || raw)
+            : raw;
+          const blob = new Blob([buffer], { type: ref.mime });
+          form.append(field, blob, ref.name);
+        });
+      }
+
+      form.append('model', modelRow.model);
+      form.append('prompt', chosenPrompt);
+      form.append('n', '1');
+      form.append('size', size || '1024x1024');
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 180000);
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: form,
+          signal: controller.signal
+        });
+
+        const text = await response.text();
+
+        if (response.ok) {
+          let data = null;
+          try {
+            data = JSON.parse(text);
+          } catch (e) {}
+
+          const rows = data && Array.isArray(data.data) ? data.data : [];
+          const first = rows.find((row) => row && (row.b64_json || row.url)) || rows[0] || null;
+          const links = data ? collectImageLinks(data) : [];
+
+          if (first && first.b64_json) {
+            return { done: true, url: saveImage(Buffer.from(first.b64_json, 'base64'), '.png') };
+          }
+
+          if (first && first.url) {
+            const imageResponse = await fetch(first.url);
+            const buffer = Buffer.from(await imageResponse.arrayBuffer());
+            return { done: true, url: saveImage(buffer, '.png') };
+          }
+
+          if (!first && links.length) {
+            const link = links[0];
+
+            if (link.startsWith('data:')) {
+              return { done: true, url: saveImage(Buffer.from(link.slice(link.indexOf(',') + 1), 'base64'), '.png') };
+            }
+
+            const imageResponse = await fetch(link);
+            const buffer = Buffer.from(await imageResponse.arrayBuffer());
+            if (!buffer.length) throw new Error('图下载回来是空的');
+            return { done: true, url: saveImage(buffer, '.png') };
+          }
+
+          const taskId = cleanText(data && (data.task_id || (data.data && data.data.task_id)));
+
+          if (taskId) {
+            try {
+              return { done: true, url: await pollAsyncImage(modelRow, headers, taskId) };
+            } catch (error) {
+              return { done: false, error: field + '：' + truncated(error.message) };
+            }
+          }
+
+          return {
+            done: false,
+            error: picked.length > 1 ? '多张参考图没被接受，改成只带第 1 张又试了' :
+              '参考图接口返回格式不认识（接口已通，但返回里没有图）'
+          };
+        }
+
+        return {
+          done: false,
+          error: looksLikeHtml(text, response.headers.get('content-type'))
+            ? '参考图接口返回了一个网页（HTTP ' + response.status + '），不是图片数据'
+            : (truncated(text) || ('参考图接口 HTTP ' + response.status))
+        };
+      } catch (error) {
+        if (error.name === 'AbortError') throw new Error('生图超时');
+        return { done: false, error: field + '：' + truncated(error.message) };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
     for (const url of urls) {
       const attemptErrors = [];
 
       for (const picked of pickedSets) {
         for (const field of fieldVariants) {
-          // 这批一张都没带上就别发空表单了
-          if (!picked.length) continue;
-
-          const form = new FormData();
-          form.append('model', modelRow.model);
-          form.append('prompt', picked.length < refs.length
-            ? referencePrompt + referenceSheetFallback(refs)
-            : referencePrompt);
-          form.append('n', '1');
-          form.append('size', size || '1024x1024');
-
-          picked.forEach((ref) => {
-            const buffer = fs.readFileSync(ref.file);
-            const blob = new Blob([buffer], { type: ref.mime });
-            form.append(field, blob, ref.name);
-          });
-
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 180000);
-
-          try {
-            const response = await fetch(url, {
-              method: 'POST',
-              headers,
-              body: form,
-              signal: controller.signal
-            });
-
-            const text = await response.text();
-
-            if (response.ok) {
-              let data = null;
-              try {
-                data = JSON.parse(text);
-              } catch (e) {}
-
-              const rows = data && Array.isArray(data.data) ? data.data : [];
-              const first = rows.find((row) => row && (row.b64_json || row.url)) || rows[0] || null;
-              const links = data ? collectImageLinks(data) : [];
-
-              if (first && first.b64_json) {
-                return { url: saveImage(Buffer.from(first.b64_json, 'base64'), '.png') };
-              }
-
-              if (first && first.url) {
-                const imageResponse = await fetch(first.url);
-                const buffer = Buffer.from(await imageResponse.arrayBuffer());
-                return { url: saveImage(buffer, '.png') };
-              }
-
-              if (!first && links.length) {
-                const link = links[0];
-
-                if (link.startsWith('data:')) {
-                  return { url: saveImage(Buffer.from(link.slice(link.indexOf(',') + 1), 'base64'), '.png') };
-                }
-
-                const imageResponse = await fetch(link);
-                const buffer = Buffer.from(await imageResponse.arrayBuffer());
-                if (!buffer.length) throw new Error('图下载回来是空的');
-                return { url: saveImage(buffer, '.png') };
-              }
-
-              const taskId = cleanText(data && (data.task_id || (data.data && data.data.task_id)));
-
-              if (taskId) {
-                try {
-                  return { url: await pollAsyncImage(modelRow, headers, taskId) };
-                } catch (error) {
-                  attemptErrors.push(field + '：' + truncated(error.message));
-                  continue;
-                }
-              }
-
-              attemptErrors.push(field + '(' + picked.length + '张)：' +
-                (looksLikeHtml(text, response.headers.get('content-type'))
-                  ? '接口返回了一个网页，不是图片数据（Base URL 可能不对）'
-                  : '参考图接口返回格式不认识'));
-            } else {
-              attemptErrors.push(field + '(' + picked.length + '张)：' +
-                (looksLikeHtml(text, response.headers.get('content-type'))
-                  ? '接口返回了一个网页（HTTP ' + response.status + '），不是图片数据'
-                  : (truncated(text) || ('HTTP ' + response.status))));
-            }
-          } catch (error) {
-            if (error.name === 'AbortError') throw new Error('生图超时');
-            attemptErrors.push(field + '：' + truncated(error.message));
-          } finally {
-            clearTimeout(timer);
-          }
+          const result = await sendReferenceOnce(url, picked, field, false);
+          if (result.url) return { url: result.url };
+          if (result.error) attemptErrors.push(result.error);
         }
       }
 
-      // 这个地址的两种字段都失败，拼起来留着；再换下一个地址
+      // 上面都不通：再试一次「中转理解 multipart 里 image 是文件名」的写法
+      const jsonRef = await sendReferenceOnce(url, pickedSets[0], 'image', true);
+      if (jsonRef.url) return { url: jsonRef.url };
+      if (jsonRef.error) attemptErrors.push(jsonRef.error);
+      if (allowMulti && refs.length > 1) {
+        const single = await sendReferenceOnce(url, refs.slice(0, 1), 'image', true);
+        if (single.url) return { url: single.url };
+        if (single.error) attemptErrors.push(single.error);
+      }
+
+      // 这个地址的尝试都失败，拼起来留着；再换下一个地址
       lastError = attemptErrors.filter(Boolean).join('；');
     }
 
@@ -1097,6 +1141,113 @@ function register(app, db) {
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
     'base64'
   );
+
+  // 带一张小图，真发一次 NAI 原生精准参考请求；通不通都别瞎猜
+  async function probeNaiReference(modelRow, headers) {
+    const payload = {
+      input: 'a red apple on a white table, simple background',
+      model: modelRow.model,
+      action: 'generate',
+      parameters: {
+        params_version: 4,
+        width: 832,
+        height: 1216,
+        scale: NAI_DEFAULT_SCALE,
+        sampler: NAI_DEFAULT_SAMPLER,
+        steps: 4,
+        n_samples: 1,
+        seed: 1234,
+        uc: NAI_DEFAULT_NEGATIVE,
+        ucPresetId: 'none',
+        qualityPresetId: 'none',
+        dynamic_thresholding: false,
+        controlnet_strength: 1,
+        legacy: false,
+        add_original_image: true,
+        cfg_rescale: 0,
+        noise_schedule: 'native',
+        image_format: 'png',
+        use_coords: false,
+        legacy_v3_extend: false,
+        legacy_uc: false,
+        normalize_reference_strength_multiple: true,
+        v4_prompt: {
+          caption: { base_caption: 'a red apple on a white table, simple background', char_captions: [] },
+          use_coords: false,
+          use_order: true
+        },
+        v4_negative_prompt: {
+          caption: { base_caption: NAI_DEFAULT_NEGATIVE, char_captions: [] },
+          legacy_uc: false
+        },
+        characterPrompts: [],
+        // 探针图的 1×1 不满足 NAI 的固定画布，先铺到 1472×1472 再发，
+        // 不然测出来的「失败」是尺寸问题、不是通道问题
+        director_reference_images: [((/^nai-diffusion-4-5-/i.test(String(modelRow.model)) && prepareV45Reference(TINY_PNG)) || TINY_PNG).toString('base64')],
+        director_reference_descriptions: [{
+          caption: { base_caption: 'character', char_captions: [] },
+          legacy_uc: false
+        }],
+        director_reference_information_extracted: [1],
+        director_reference_strength_values: [1],
+        director_reference_secondary_strength_values: [0]
+      },
+      use_new_shared_trial: true
+    };
+
+    let reason = '';
+
+    for (const url of buildUrls(modelRow.base_url, 'ai/generate-image')) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 120000);
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+
+        const buffer = Buffer.from(await response.arrayBuffer());
+
+        if (response.ok) {
+          if (extractZipImage(buffer) || sniffImageExt(buffer)) return { ok: true };
+
+          const plain = buffer.toString('utf8');
+
+          // 有的中转把 ZIP 解好，直接回 OpenAI 格式的 b64_json / url
+          let data = null;
+          try {
+            data = JSON.parse(plain);
+          } catch (e) {}
+
+          const first = data && (Array.isArray(data.data) ? data.data[0] : null);
+
+          if (first && (first.b64_json || first.url)) return { ok: true };
+
+          if (data && collectImageLinks(data).length) return { ok: true };
+
+          reason = looksLikeHtml(plain, response.headers.get('content-type'))
+            ? htmlErrorText(plain)
+            : (naiErrorText(plain) || '参考图请求返回里没有图片');
+          break;
+        }
+
+        reason = naiErrorText(buffer.toString('utf8')) || ('HTTP ' + response.status);
+
+        if (response.status === 404 || response.status === 405) continue;
+
+        break;
+      } catch (error) {
+        reason = error.name === 'AbortError' ? '请求超时' : (error.message || reason);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    return { ok: false, reason: naiPromptHint(reason || '未知原因') };
+  }
 
   // 探一遍：文生图 / 参考图（edits）两条路各自通不通
   async function probeImage(modelRow) {
@@ -1187,10 +1338,17 @@ function register(app, db) {
       throw new Error(naiProbe ? naiPromptHint(genError || '生图接口不可用') : (genError || '生图接口不可用'));
     }
 
-    // NAI 精准参考用的是原生接口，不是 /images/edits，
-    // 别再拿 edits 去测一遍然后误报「参考图用不了」。
+    // NAI 精准参考走原生接口，不测 /images/edits；
+    // 但也不能凭空说"可用"——带一张小图真发一次原生请求，失败就如实说
     if (naiPreciseReferenceModel(modelRow.model)) {
-      lines.push('参考图：可用（NAI 原生精准参考，生成时会自动带上）');
+      const naiRef = await probeNaiReference(modelRow, headers);
+
+      if (naiRef.ok) {
+        lines.push('参考图：可用（NAI 原生精准参考，生成时会自动带上）');
+      } else {
+        lines.push('参考图：没走通（' + naiRef.reason + '），生成时会退回纯文字');
+      }
+
       return { ok: true, reply: lines.join('\n') };
     }
 
