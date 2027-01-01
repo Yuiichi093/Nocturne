@@ -1512,6 +1512,10 @@
         '新版已自动缩放，要是还这样，换一张竖版或方形的设定图再试。';
     }
 
+    if (/JSON 带参考图/.test(raw)) {
+      return '中转那边连「文字+图片一起发」的 JSON 也没接住，参考图还是没带上。';
+    }
+
     return describeImageError(raw);
   }
 

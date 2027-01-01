@@ -997,6 +997,31 @@ function register(app, db) {
     const fieldVariants = ['image', 'image[]'];
     let lastError = '';
 
+    // 有些中转（new-api 一类）的 /images/edits 只把 multipart 当 JSON 读：
+    // 它认 content-type 是 application/json 的 image 字段，而不是文件 part。
+    // 所以再留一条 JSON + base64 的写法兜底。
+    const buildJsonReferenceBody = (picked) => {
+      const encoded = picked.map((ref) => {
+        const raw = fs.readFileSync(ref.file);
+        const buffer = /^nai-diffusion-4-5-/i.test(cleanText(modelRow.model))
+          ? (prepareV45Reference(raw) || raw)
+          : raw;
+
+        return Buffer.from(buffer).toString('base64');
+      });
+
+      return {
+        model: modelRow.model,
+        prompt: picked.length < refs.length
+          ? referencePrompt + referenceSheetFallback(refs)
+          : referencePrompt,
+        n: 1,
+        size: size || '1024x1024',
+        image: encoded.length === 1 ? encoded[0] : encoded
+      };
+    };
+
+
     // 顺序：原样多张 → 只塞第一张（+ 提示词说明还参考了别的图）
     const pickedSets = !allowMulti
       ? [refs.slice(0, 1)]
@@ -1108,6 +1133,68 @@ function register(app, db) {
       }
     };
 
+    // JSON + base64 的 /images/edits 写法（new-api 那类中转只认这个）
+    const sendReferenceJsonOnce = async (url, picked) => {
+      if (!picked.length) return { done: true, error: '' };
+
+      const body = buildJsonReferenceBody(picked);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 180000);
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: controller.signal
+        });
+
+        const text = await response.text();
+
+        if (response.ok) {
+          let data = null;
+          try {
+            data = JSON.parse(text);
+          } catch (e) {}
+
+          const rows = data && Array.isArray(data.data) ? data.data : [];
+          const first = rows.find((row) => row && (row.b64_json || row.url)) || rows[0] || null;
+          const links = data ? collectImageLinks(data) : [];
+
+          if (first && first.b64_json) {
+            return { done: true, url: saveImage(Buffer.from(first.b64_json, 'base64'), '.png') };
+          }
+
+          if (first && first.url) {
+            const imageResponse = await fetch(first.url);
+            const buffer = Buffer.from(await imageResponse.arrayBuffer());
+            return { done: true, url: saveImage(buffer, '.png') };
+          }
+
+          if (!first && links.length) {
+            const link = links[0];
+            if (link.startsWith('data:')) {
+              return { done: true, url: saveImage(Buffer.from(link.slice(link.indexOf(',') + 1), 'base64'), '.png') };
+            }
+            const imageResponse = await fetch(link);
+            const buffer = Buffer.from(await imageResponse.arrayBuffer());
+            if (!buffer.length) throw new Error('图下载回来是空的');
+            return { done: true, url: saveImage(buffer, '.png') };
+          }
+
+          return { done: false, error: 'JSON 带参考图返回里没有图片（接口已通）' };
+        }
+
+        const text2 = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+        return { done: false, error: text2 || ('参考图接口 HTTP ' + response.status) };
+      } catch (error) {
+        if (error.name === 'AbortError') throw new Error('生图超时');
+        return { done: false, error: truncated(error.message) };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
     for (const url of urls) {
       const attemptErrors = [];
 
@@ -1127,6 +1214,13 @@ function register(app, db) {
         const single = await sendReferenceOnce(url, refs.slice(0, 1), 'image', true);
         if (single.url) return { url: single.url };
         if (single.error) attemptErrors.push(single.error);
+      }
+
+      // 最后试 JSON + base64：new-api 这类中转只认这个
+      for (const picked of pickedSets) {
+        const jsonBody = await sendReferenceJsonOnce(url, picked);
+        if (jsonBody.url) return { url: jsonBody.url };
+        if (jsonBody.error) attemptErrors.push(jsonBody.error);
       }
 
       // 这个地址的尝试都失败，拼起来留着；再换下一个地址
