@@ -891,19 +891,24 @@ module.exports = function (app, db) {
       return '参考图里是这个人的样子（' + labelText + '）。';
     }
 
+    // 多角色：别只用 ref 序号。模型不知道「Character A」是谁，
+    // 把人名和「第几张」绑在一起说，再补一句每个人只照自己的图
     const parts = grouped.map((group, index) => {
       const alias = cleanText(aliasMap[group.owner]) ||
         'Character ' + String.fromCharCode(65 + index);
       const labelText = labelsFor(group.indexes);
-      const position = 'ref ' + group.indexes.join('+');
+      const position = 'reference ' + group.indexes.join('+');
+      const rawOwner = asciiOnly ? '' : cleanText(group.owner);
+      const who = rawOwner && !/[\u4e00-\u9fff]/.test(rawOwner)
+        ? (rawOwner + ' = ' + alias + ' (' + position + ')')
+        : (alias + ' uses the ' + position);
 
-      return labelText
-        ? alias + ' (' + position + ', ' + labelText + ')'
-        : alias + ' (' + position + ')';
+      return labelText ? who + ', ' + labelText : who;
     });
 
-    return 'Reference order: ' + parts.join('; ') +
-      '. Character A is the first named character, Character B the second; keep faces and outfits on their own character, do not swap them.';
+    return 'Reference images: ' + parts.join('; ') +
+      '. Two separate people, each one looks only like their own reference image; ' +
+      'do not blend their faces, hair or outfits, and keep each on their own body.';
   }
 
   // 服务端内部调 /api/generate-image：复用它的模型选择、参考图和 base64 落盘逻辑。
@@ -2426,14 +2431,14 @@ module.exports = function (app, db) {
     });
 
     // 只在她确实写了中文名、要翻译时才补这段英文别名提示；
-    // 英文提示词里夹中文名会被 NAI 删掉，反而把意思弄乱
+    // 英文提示词里夹中文名会被 NAI 删掉，反而把意思弄乱；
+    // 「谁对应哪张图」由后面的 referenceOwnerNote 一并写清，这里只补别名
     if (mentionedBefore.length && promptTranslated) {
-      // 英文提示词里不能夹中文名（站点会把 CJK 删掉/直接 400），只写 Character A/B；
-      // 说短一点，别把 512 token 的提示词预算吃掉
-      const nameHint = mentionedBefore
-        .map((name) => aliasMap[name] + ' = the reference image of that character')
-        .join('; ') + '. Different people; keep each face and outfit on its own person.';
-      if (prompt && !prompt.includes(nameHint)) prompt = nameHint + ' ' + prompt;
+      const aliasList = mentionedBefore.map((name) => aliasMap[name]);
+      const marker = mentionedBefore.length > 1
+        ? '(' + aliasList.join(' / ') + ' are different people with their own reference image)'
+        : '(' + aliasList[0] + ' looks like the reference image)';
+      if (prompt && !prompt.includes(marker)) prompt = marker + ' ' + prompt;
     }
 
     // 参考图默认给剧本里的第一个角色，也可以显式传 character_id

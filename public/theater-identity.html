@@ -321,29 +321,34 @@
 
     .ref-thumb {
       position: relative;
-      width: 72px;
+      width: 124px;
     }
 
     .ref-thumb img {
-      width: 72px;
-      height: 72px;
-      border-radius: 12px;
+      width: 124px;
+      height: 124px;
+      border-radius: 14px;
       background: var(--fill);
       object-fit: cover;
       display: block;
     }
 
     .ref-label {
-      width: 72px;
-      margin-top: 4px;
-      padding: 4px 6px;
+      width: 100%;
+      margin-top: 6px;
+      padding: 8px 9px;
       border: 1px solid var(--line);
-      border-radius: 7px;
+      border-radius: 9px;
       background: var(--card);
       color: var(--ink);
       font: inherit;
-      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
+      font-size: var(--fs-sm, calc(13px * var(--font-scale, 1)));
+      line-height: 1.4;
       box-sizing: border-box;
+    }
+
+    .ref-label::placeholder {
+      color: var(--muted);
     }
 
     .ref-remove {
