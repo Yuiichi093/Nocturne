@@ -295,6 +295,64 @@ module.exports = function (app, db) {
     return text.slice(0, 300);
   }
 
+  // 她写的中文画面描述不直接丢给生图模型：交给文本模型翻成英文标签/句子，
+  // 不成功就返回原句，让后面的生图接口再兜一层
+  async function translateScenePrompt(prompt, nameMap) {
+    const text = cleanText(prompt);
+
+    if (!text || !/[\u4e00-\u9fff]/.test(text)) return text;
+
+    const modelRow = textModelRow();
+
+    if (!modelRow) return text;
+
+    // 提示词里写的是中文名（「花雪一」），翻译后要保住名字里的中文或固定英文写法，
+    // 不然翻丢了就认不出这是谁、参考图也配不上
+    const keepNames = Array.isArray(nameMap)
+      ? nameMap.filter((name) => cleanText(name))
+      : [];
+
+    // 中文名不能原样留在 NAI 提示词里（站点会把 CJK 直接删掉/400），
+    // 所以统一约定一个英文写法，生成时再补一句「这张画面里有哪些人」，
+    // 让参考图说明里的别名和提示词对得上
+    const nameMapText = keepNames.length
+      ? '\n画里的人名统一写成固定英文写法，不要意译成别的词：' +
+        keepNames.map((name) => {
+          const english = keepNames.indexOf(name) === 0
+            ? 'Character A'
+            : 'Character ' + String.fromCharCode(65 + keepNames.indexOf(name));
+          return '「' + cleanText(name) + '」→ ' + english;
+        }).join('；')
+      : '';
+
+    try {
+      const result = await callModel({
+        modelRow,
+        system: [
+          '你是翻译。把用户给的中文画面描述翻译成英文提示词，用于 Stable Diffusion / NovelAI 生图。',
+          '要求：保留画面里看得见的信息（人物外观、衣饰、姿势、表情、场景、光线、时间），用逗号分隔的英文标签或短句。',
+          '不要解释，不要引号，不要编号，只输出英文提示词本身。' + nameMapText
+        ].join('\n'),
+        user: text,
+        temperature: 0.2,
+        maxTokens: 300,
+        timeoutMs: 30000,
+        usageSource: 'image_prompt_translate'
+      });
+
+      const translated = cleanImagePrompt(result && result.content)
+        .replace(/^["'\u201c\u201d]+|["'\u201c\u201d]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (translated && !/[\u4e00-\u9fff]/.test(translated) && /[A-Za-z]/.test(translated)) {
+        return translated;
+      }
+    } catch (error) {}
+
+    return text;
+  }
+
   // 让文本模型根据最近剧情写一句画面描述（不是台词，是画面）
   async function writeImagePrompt(session, script, history, imageModel) {
     const rows = Array.isArray(history) && history.length
@@ -328,6 +386,8 @@ module.exports = function (app, db) {
       return '【' + label + '】' + content;
     }).filter((line) => line.replace(/^【[^】]*】/, '').trim()).join('\n');
 
+    const isNai = imageModel && /^nai-diffusion-/i.test(cleanText(imageModel.model));
+
     const system = [
       '你是一个插画师，负责给互动小说画插画。',
       '根据下面的最近剧情，写一段可以直接交给文生图模型的画面描述。',
@@ -336,8 +396,17 @@ module.exports = function (app, db) {
       '2. 不要写对白，不要抄任何台词原文，不要写"他说/她说"，不要总结剧情，不要写"接下来"。',
       '3. 不要出现引号、编号、括号备注、创作说明。',
       '4. 用第三人称描述，不要用"你"。',
-      imageModel && /^nai-diffusion-/i.test(cleanText(imageModel.model))
-        ? '5. 只输出一行英文提示词，逗号分隔，50 到 100 个英文词，不要写中文。'
+      // NAI 只吃英文；模型名要英文，不能把中文原样塞进去。
+      // 站点的 V4.5 还会把少于 10 个 CJK 的中文直接删掉，等于白写。
+      isNai
+        ? [
+            '5. 只输出一行英文提示词，逗号分隔，50 到 100 个英文词，不要写中文。',
+            '6. 用具体可见的画面去写：主角发型发色、瞳色、表情、姿势、身上穿的衣服和配饰、手里拿的东西、所在环境和光线；',
+            '   剧情里的专有名词（人名、地名、物品）用英文音译或意译，不要照抄中文。',
+            '7. 有多个角色时写清「谁在画面左边/右边、离镜头远近、彼此朝向」，不要分不清谁是谁。',
+            '   互动场景要写出姿态：谁伸手/靠近/低头/回头，另一个人的目光落在哪、手停在半空还是收回来、向前凑还是后退；两个人对视还是错开眼神要写清。',
+            '8. 不写多余品质词堆叠，保留自然流畅的英文描述即可。'
+          ].join('\n')
         : '5. 只输出一行中文，60 到 120 字。'
     ].join('\n');
 
@@ -449,11 +518,19 @@ module.exports = function (app, db) {
   }
 
   // 本次生图用哪些参考图：身份卡优先，再补被画角色的设定图，去重、上限 4 张
-  function buildSceneReferences(session, characterId) {
+  function buildSceneReferences(session, characterId, preferNames) {
     const merged = [];
     const sources = [];
+    // 每张参考图属于谁：角色名 / 身份名。画图时按提示词里出现的人名挑图、按名字说清哪张是谁
+    const owners = {};
+    // 每个角色名下的参考图（去重、按出场顺序）
+    const ownerRefs = {};
+    // 提示词里点了名的角色（小写），用于多角色时优先保留各自的图
+    const wantedNames = (Array.isArray(preferNames) ? preferNames : [])
+      .map((name) => cleanText(name).toLowerCase())
+      .filter(Boolean);
 
-    function addAll(urls, tag) {
+    function addAll(urls, tag, owner) {
       let used = false;
 
       (urls || []).forEach((url) => {
@@ -461,6 +538,8 @@ module.exports = function (app, db) {
         if (merged.includes(url)) return;
 
         merged.push(url);
+        refSources[url] = refSources[url] || tag;
+        if (owner && !owners[url]) owners[url] = owner;
         used = true;
       });
 
@@ -502,6 +581,8 @@ module.exports = function (app, db) {
 
     // 单独留一份「地址 → 说明」，生成时按这个顺序告诉模型每一张管什么
     const labels = {};
+    // 「地址 → 来源」（你的样子 / 角色设定 / 其他身份），画图弹窗按这个给参考图排序和标注
+    const refSources = {};
 
     const remember = (card) => {
       (card && Array.isArray(card.ref_images) ? card.ref_images : []).forEach((entry) => {
@@ -551,13 +632,25 @@ module.exports = function (app, db) {
     // 同一张剧本里其他身份卡上的设定图也带上：
     // 有的角色（比如另一个主角）设定图只挂在自己的身份卡上，角色栏里是空的
     const otherIdentityRefs = [];
+    // 其他身份卡：地址 → 卡片名，多角色画图时按提示词里的人名认领
+    const otherIdentityOwners = {};
 
     identityList.forEach((card) => {
       if (!card || card === matchedCard) return;
       if (normalize(card.name) === wanted) return;
 
-      refsOf(card).forEach((url) => {
+      const cardName = cleanText(card.name);
+      const cardUrls = refsOf(card);
+
+      // 只有提示词里点名要画这张卡时才带上它，免得两个人画图被第三张脸带跑
+      if (wantedNames.length && cardName &&
+          !wantedNames.includes(cardName.toLowerCase())) {
+        return;
+      }
+
+      cardUrls.forEach((url) => {
         if (!otherIdentityRefs.includes(url)) otherIdentityRefs.push(url);
+        if (cardName && !otherIdentityOwners[url]) otherIdentityOwners[url] = cardName;
       });
     });
 
@@ -575,20 +668,86 @@ module.exports = function (app, db) {
     });
 
     const characterRefs = [];
+    // 角色名 → 它的参考图：多角色画图时按名字给每个人配自己的图
+    const characterNames = {};
+    const characterRefsByOwner = {};
 
     orderedCast.forEach((id) => {
-      characterRefImages(id).forEach((url) => {
+      const row = db.prepare('SELECT name FROM characters WHERE id = ?').get(id);
+      const name = cleanText(row && row.name);
+
+      if (name) characterNames[id] = name;
+
+      const list = characterRefImages(id);
+
+      if (name) {
+        characterRefsByOwner[name] = characterRefsByOwner[name] || [];
+        list.forEach((url) => {
+          if (!characterRefsByOwner[name].includes(url)) characterRefsByOwner[name].push(url);
+        });
+      }
+
+      list.forEach((url) => {
         if (!characterRefs.includes(url)) characterRefs.push(url);
       });
     });
 
-    detail.character_refs = characterRefs.length;
+    // 提示词里点了名的角色：把它的图整体提到最前，保证两个人一起画时不会被第三张挤掉
+    let characterRefsOrdered = characterRefs;
+
+    if (wantedNames.length) {
+      const namedUrls = [];
+      const restUrls = [];
+
+      orderedCast.forEach((id) => {
+        const name = characterNames[id];
+        if (!name || !wantedNames.includes(name.toLowerCase())) return;
+
+        (characterRefsByOwner[name] || []).forEach((url) => {
+          if (!namedUrls.includes(url)) namedUrls.push(url);
+        });
+      });
+
+      characterRefs.forEach((url) => {
+        if (!namedUrls.includes(url)) restUrls.push(url);
+      });
+
+      if (namedUrls.length) characterRefsOrdered = namedUrls.concat(restUrls);
+    }
+
+    detail.character_refs = characterRefsOrdered.length;
+    detail.character_names = characterNames;
+    detail.character_refs_by_owner = characterRefsByOwner;
+    detail.other_identity_owners = otherIdentityOwners;
 
     // 排位很重要：模型看图时默认第一张是「这个人长什么样」，
     // 所以本身份的图一定在最前，角色设定图第二，其他身份的图放最后
     addAll(identityRefs, identityTag);
-    addAll(characterRefs, 'character');
+    addAll(characterRefsOrdered, 'character');
     addAll(otherIdentityRefs, 'identity:other');
+
+    // 给主角色的图标上属于谁：按地址找角色名（persona 的图会跟着角色走）
+    orderedCast.forEach((id) => {
+      const name = characterNames[id];
+      if (!name) return;
+
+      (characterRefsByOwner[name] || []).forEach((url) => {
+        if (merged.includes(url) && !owners[url]) owners[url] = name;
+      });
+    });
+
+    // 身份卡自己的图（你的样子）也标上身份名：弹窗里要能看出这张属于谁
+    const selfIdentityName = cleanText(detail.identity_name);
+
+    if (selfIdentityName) {
+      identityRefs.forEach((url) => {
+        if (merged.includes(url) && !owners[url]) owners[url] = selfIdentityName;
+      });
+    }
+
+    Object.keys(otherIdentityOwners).forEach((url) => {
+      if (merged.includes(url) && !owners[url]) owners[url] = otherIdentityOwners[url];
+    });
 
     // 顺序固定下来，再交给前端说她听：多张图时先按第一张的脸来
     const roleTags = [];
@@ -606,7 +765,21 @@ module.exports = function (app, db) {
       if (labels[url]) labelMap[url] = labels[url];
     });
 
-    return { refImages: merged, sources, detail, refLabels: labelMap };
+    // 每张图属于谁（角色名/身份名）：画图时按名字说清「哪张是谁」，也用来按提示词里的人名挑图
+    const ownerMap = {};
+
+    merged.forEach((url) => {
+      if (owners[url]) ownerMap[url] = owners[url];
+    });
+
+    return {
+      refImages: merged,
+      sources,
+      detail,
+      refLabels: labelMap,
+      refSources,
+      refOwners: ownerMap
+    };
   }
 
   // 有的家出错时回一坨 JSON，捞一句人话出来
@@ -619,6 +792,111 @@ module.exports = function (app, db) {
     if (quoted) return '生图失败：服务商返回 ' + quoted[1];
 
     return text.slice(0, 300);
+  }
+
+  // 提示词里点了哪些角色的名字：按剧本参演角色依次比对（大小写不敏感，
+  // 名字互相包含也算，比如写「雪一」也能认领「花雪一」），返回命中的名字列表
+  function mentionedCastNames(prompt, script) {
+    const text = cleanText(prompt).toLowerCase();
+
+    if (!text) return [];
+
+    const castIds = safeJsonParse(script && script.cast_ids, [])
+      .map((id) => Number(id))
+      .filter(Boolean);
+    const found = [];
+
+    castIds.forEach((id) => {
+      const row = db.prepare('SELECT name FROM characters WHERE id = ?').get(id);
+      const name = cleanText(row && row.name);
+
+      if (!name) return;
+
+      const lower = name.toLowerCase();
+
+      // 只按「提示词里写了这个名字/名字的一部分」来认，
+      // 反过来「名字包含整句提示词」不算——那句「画了一个人」会被误当成点名
+      if (text.includes(lower) ||
+          (lower.length >= 3 && text.includes(lower.slice(1)))) {
+        if (!found.includes(name)) found.push(name);
+      }
+    });
+
+    return found;
+  }
+
+  // 把「哪张参考图是谁」压成一句给模型看的说明：
+  // 多角色用英文别名（Character A / B，对应翻译时约定的人名写法）复述「谁对应第几张」；
+  // 单角色不写名字，只带图上的备注，免得和提示词里的白描重复。
+  // 给 NAI 用时只留 ASCII：站点会把 CJK 直接删掉，留在提示词里也是白写。
+  function referenceOwnerNote(refs, refOwners, refLabels, aliases, asciiOnly) {
+    const list = Array.isArray(refs) ? refs : [];
+    const owners = refOwners || {};
+    const labels = refLabels || {};
+    const aliasMap = aliases || {};
+    const grouped = [];
+
+    list.forEach((url, index) => {
+      const owner = cleanText(owners[url]);
+
+      if (!owner) return;
+
+      let group = grouped.find((item) => item.owner === owner);
+
+      if (!group) {
+        group = { owner: owner, indexes: [] };
+        grouped.push(group);
+      }
+
+      group.indexes.push(index + 1);
+    });
+
+    const labelsFor = (indexes) => {
+      const found = indexes
+        .map((number) => cleanText(labels[list[number - 1]]))
+        .filter(Boolean);
+
+      if (!found.length) return '';
+      if (asciiOnly) {
+        return found
+          .filter((label) => !/[\u4e00-\u9fff]/.test(label))
+          .join(', ')
+          .replace(/[^\x20-\x7e]/g, '')
+          .trim();
+      }
+
+      return found.join('、');
+    };
+
+    // 单角色（只有一个人的图）：说清这是人物外貌参考就行，不写名字
+    if (grouped.length <= 1) {
+      const allIndexes = list.map((url, index) => index + 1);
+      const labelText = labelsFor(allIndexes);
+
+      if (!labelText) {
+        return asciiOnly
+          ? 'The reference image(s) show this character; keep their look from the reference.'
+          : '';
+      }
+
+      if (asciiOnly) return 'Reference image shows this character (' + labelText + ').';
+
+      return '参考图里是这个人的样子（' + labelText + '）。';
+    }
+
+    const parts = grouped.map((group, index) => {
+      const alias = cleanText(aliasMap[group.owner]) ||
+        'Character ' + String.fromCharCode(65 + index);
+      const labelText = labelsFor(group.indexes);
+      const position = 'ref ' + group.indexes.join('+');
+
+      return labelText
+        ? alias + ' (' + position + ', ' + labelText + ')'
+        : alias + ' (' + position + ')';
+    });
+
+    return 'Reference order: ' + parts.join('; ') +
+      '. Character A is the first named character, Character B the second; keep faces and outfits on their own character, do not swap them.';
   }
 
   // 服务端内部调 /api/generate-image：复用它的模型选择、参考图和 base64 落盘逻辑。
@@ -679,6 +957,8 @@ module.exports = function (app, db) {
     const prompt = [
       '你是一个互动小说 / 跑团 GM。',
       '根据下面的剧情，生成 4 个用户下一步可以采取的行动选项。',
+      '这四个选项要真的推动两个人之间的互动：至少两个是对对方刚才的话/动作做直接回应（追问、接话、戳破、靠近）、一个是他自己主动做的事、一个留给气氛变化或退开。',
+      '别四个都是「继续观察 / 询问 / 离开」这种空泛动作，要写得出具体动作和对象，让对方下一轮有东西接。',
       '只输出 4 行，格式严格为：',
       'A. 选项一',
       'B. 选项二',
@@ -1701,7 +1981,10 @@ module.exports = function (app, db) {
           '4. 可以自由描写所有角色；选项写成第三人称主角能做的事。',
           '5. 不要在正文里写任何括号注释、创作说明、推理过程，也不要写"接下来可以…"这类提示；只写故事本身。',
           '6. 旁白至少 1000 字，把这一段的动作、对话、环境和心理写足，别两三句就收。',
-          '7. 严格按下面格式输出，不要输出 Markdown 代码块。'
+          '7. 这一段是两个人（或几个人）在面前互动：必须写成有来有回的对话和肢体反应，至少两轮「一个人说完/做完，另一个立刻接话、表情变了、动作跟上来」。',
+          '   别写成一个人讲、另一个人安静听完；要写出停顿、抢话、追问、躲闪、靠近、退开、碰一下、没说完就低头这些小动作。',
+          '8. 每个人开口都要贴合人设，句子里带出各自的目的和试探；心理描写写「谁心里怎么想、身体先做了什么反应」，不要只写旁白在解释。',
+          '9. 严格按下面格式输出，不要输出 Markdown 代码块。'
         ]
       : [
           '1. 用第二人称"你"描述用户。',
@@ -1710,7 +1993,11 @@ module.exports = function (app, db) {
           '4. 不要替用户做决定，不要替用户说台词。',
           '5. 不要在正文里写任何括号注释、创作说明、推理过程，也不要写"接下来可以…"这类提示；只写故事本身。',
           '6. 旁白至少 1000 字，把这一段的动作、对话、环境和心理写足，别两三句就收。',
-          '7. 严格按下面格式输出，不要输出 Markdown 代码块。'
+          '7. 这一段是两个人（或几个人）在面前互动：必须写成有来有回的对话和肢体反应，至少两轮「一个人说完/做完，另一个立刻接话、表情变了、动作跟上来」。',
+          '   别写成一个人讲、另一个人安静听完；要写出停顿、抢话、追问、躲闪、靠近、退开、碰一下、没说完就低头这些小动作。',
+          '8. 每个人开口都要贴合人设，句子里带出各自的目的和试探；心理描写写「谁心里怎么想、身体先做了什么反应」，不要只写旁白在解释。',
+          '   不要替"你"把下一步定死：把回应留给用户选，但对方要先把情绪和态度摆明白。',
+          '9. 严格按下面格式输出，不要输出 Markdown 代码块。'
         ];
 
     const systemPrompt = [
@@ -2001,14 +2288,35 @@ module.exports = function (app, db) {
       characterId = Number(castIds[0] || 0);
     }
 
+    // 画图弹窗里让她选「这次画谁」：参考图要按被画的人重新排第一张
+    const castIds = safeJsonParse(script && script.cast_ids, [])
+      .map((id) => Number(id))
+      .filter(Boolean);
+
+    const castList = castIds.map((id) => {
+      const row = db.prepare('SELECT id, name FROM characters WHERE id = ?').get(id);
+      return row ? { id: Number(row.id), name: cleanText(row.name) } : null;
+    }).filter(Boolean);
+
+    // 弹窗里按名字把角色和参考图对上：提示词里写「花雪一」就用花雪一那张，
+    // 写「不死途」就用不死途那张，所以这里把每张图属于谁一起带出去
     const sceneRefs = buildSceneReferences(session, characterId);
 
     res.json({
       images: sceneRefs.refImages.map((url) => ({
         url: url,
-        label: sceneRefs.refLabels[url] || ''
+        label: sceneRefs.refLabels[url] || '',
+        source: sceneRefs.refSources[url] || '',
+        owner: sceneRefs.refOwners[url] || ''
       })),
-      order: sceneRefs.detail.reference_order || []
+      order: sceneRefs.detail.reference_order || [],
+      character_id: characterId || 0,
+      cast: castList.map((item) => Object.assign({}, item, {
+        ref_count: (sceneRefs.detail.character_refs_by_owner || {})[item.name]
+          ? sceneRefs.detail.character_refs_by_owner[item.name].length
+          : 0
+      })),
+      identity_name: cleanText(sceneRefs.detail.identity_name)
     });
   });
 
@@ -2082,6 +2390,38 @@ module.exports = function (app, db) {
       }
     }
 
+    // 她写的中文名字要翻成英文后才能发给模型，但「点了谁的名」得按原文认：
+    // 先按原文认一遍角色，翻完英文再认一遍
+    const mentionedBefore = mentionedCastNames(prompt, script);
+
+    // NAI 只吃英文：她写的画面描述如果是中文，先翻成英文标签再发，
+    // 没翻成也不拦着——生图接口里还有一层翻译/去中文的保底
+    if (prompt && /^nai-diffusion-/i.test(cleanText(modelRow.model)) &&
+        /[\u4e00-\u9fff]/.test(prompt)) {
+      prompt = await translateScenePrompt(prompt, mentionedBefore);
+    }
+
+    // 翻译可能把人名意译没了，英文里再认一遍
+    const mentionedCast = mentionedBefore.slice();
+    mentionedCastNames(prompt, script).forEach((name) => {
+      if (!mentionedCast.includes(name)) mentionedCast.push(name);
+    });
+
+    // 翻译时要求人名写成固定的 Character A / Character B，这里记下「谁对应哪个写法」，
+    // 写参考图说明时用同一套别名
+    const aliasMap = {};
+    mentionedCast.forEach((name, index) => {
+      aliasMap[name] = 'Character ' + String.fromCharCode(65 + index);
+    });
+
+    // 只在她确实写了中文名、要翻译时才补这段英文别名提示；
+    // 英文提示词里夹中文名会被 NAI 删掉，反而把意思弄乱
+    if (mentionedBefore.length) {
+      const nameHint = '(characters in this picture: ' +
+        mentionedBefore.map((name) => aliasMap[name]).join(', ') + ')';
+      if (prompt && !prompt.includes(nameHint)) prompt = nameHint + ' ' + prompt;
+    }
+
     // 参考图默认给剧本里的第一个角色，也可以显式传 character_id
     let characterId = Number(body.character_id || 0);
 
@@ -2090,7 +2430,11 @@ module.exports = function (app, db) {
       characterId = Number(castIds[0] || 0);
     }
 
-    const sceneRefs = buildSceneReferences(session, characterId);
+    const sceneRefs = buildSceneReferences(session, characterId, mentionedCast);
+    const characterRow = characterId
+      ? db.prepare('SELECT name FROM characters WHERE id = ?').get(characterId)
+      : null;
+    const characterName = cleanText(characterRow && characterRow.name);
 
     // 前端明确挑了图就严格按她挑的来：一张都没勾就是 0 张，不许偷偷补全
     const refsPicked = body.refs_picked === true || Array.isArray(body.ref_images);
@@ -2102,11 +2446,31 @@ module.exports = function (app, db) {
         .filter(Boolean)
       : sceneRefs.refImages;
 
-    const refPayload = refImages.map((url) => (
-      sceneRefs.refLabels[url]
-        ? { url: url, label: sceneRefs.refLabels[url] }
-        : url
-    ));
+    // 参考图各自是谁：多角色时把「哪张是谁」写进画面描述，
+    // 画「花雪一靠在不死途肩上」时模型才知道两张脸分别对应谁
+    const ownerNote = referenceOwnerNote(
+      refImages,
+      sceneRefs.refOwners,
+      sceneRefs.refLabels,
+      aliasMap,
+      /^nai-diffusion-/i.test(cleanText(modelRow.model))
+    );
+
+    if (ownerNote && prompt && !prompt.includes(ownerNote)) {
+      prompt = ownerNote + ' ' + prompt;
+    }
+
+    // 每张图的说明带上「属于谁」：花雪一（红衣版），不靠模型猜
+    const refPayload = refImages.map((url) => {
+      const parts = [];
+
+      if (sceneRefs.refOwners[url]) parts.push(sceneRefs.refOwners[url]);
+      if (sceneRefs.refLabels[url]) parts.push(sceneRefs.refLabels[url]);
+
+      return parts.length
+        ? { url: url, label: parts.join('：') }
+        : url;
+    });
 
     let result = null;
 
@@ -2154,7 +2518,8 @@ module.exports = function (app, db) {
       size,
       with_reference: withReference,
       auto_prompted: autoPrompted,
-      character_id: characterId || 0
+      character_id: characterId || 0,
+      character_name: characterName
     };
 
     // 记一下这次参考图是从哪来的，排查「为什么没套上我的设定图」时有用
@@ -2164,6 +2529,9 @@ module.exports = function (app, db) {
       meta.reference_order = referenceOrder;
       meta.reference_labels = refImages
         .map((url) => sceneRefs.refLabels[url] || '')
+        .filter(Boolean);
+      meta.reference_owners = refImages
+        .map((url) => sceneRefs.refOwners[url] || '')
         .filter(Boolean);
     } else {
       // 一张都没有：把「为什么没有」记下来，前端原样说给她听，省得她一直猜
@@ -2197,7 +2565,12 @@ module.exports = function (app, db) {
       prompt,
       auto_prompted: autoPrompted,
       auto_prompt_error: autoPromptError,
-      with_reference: withReference
+      with_reference: withReference,
+      character_id: characterId || 0,
+      character_name: characterName,
+      reference_owners: refImages
+        .map((url) => sceneRefs.refOwners[url] || '')
+        .filter(Boolean)
     };
 
     if (!withReference && referenceError) {

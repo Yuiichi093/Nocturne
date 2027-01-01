@@ -337,6 +337,13 @@ header h1 {
   line-height: 1.7;
 }
 
+.field-tip {
+  margin: -4px 0 4px;
+  color: var(--muted);
+  font-size: var(--fs-xs, calc(12px * var(--font-scale, 1)));
+  line-height: 1.6;
+}
+
 .sheet-content {
   margin-bottom: 16px;
   color: var(--ink-soft);

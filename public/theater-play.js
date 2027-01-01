@@ -650,7 +650,19 @@
 
         const note = document.createElement('div');
         note.className = 'image-note image-note-inline';
-        note.textContent = '参考图用了 ' + Number(meta.reference_count) + ' 张' + order;
+        const owners = [];
+
+        (Array.isArray(meta.reference_owners) ? meta.reference_owners : []).forEach((name) => {
+          const clean = String(name || '').trim();
+          if (clean && !owners.includes(clean)) owners.push(clean);
+        });
+
+        const who = owners.length
+          ? '，图属于 ' + owners.join('、')
+          : (String(meta.character_name || '').trim()
+            ? '，画的是 ' + String(meta.character_name).trim()
+            : '');
+        note.textContent = '参考图用了 ' + Number(meta.reference_count) + ' 张' + order + who;
         block.appendChild(note);
       }
     } else if (message.content) {
@@ -1348,6 +1360,9 @@
   // 这次会自动套用哪些参考图：默认全勾，不想用的点掉。
   // 图上的说明也带过来，一眼看出哪张是衣服、哪张是脸。
   let drawRefChoices = [];
+  let drawCastChoices = [];
+  let drawWhoId = 0;
+  let drawIdentityName = '';
 
   async function loadDrawRefs() {
     const box = $('drawRefs');
@@ -1370,19 +1385,87 @@
       drawRefChoices = (data.images || []).map((item) => ({
         url: item.url,
         label: item.label || '',
+        source: item.source || '',
+        // 这张参考图属于谁（角色名/身份名）：画图时按这个名字对应
+        owner: item.owner || '',
         on: true
       }));
 
+      // 「这次画谁」只是默认值：画面描述里写了谁的名字，服务端会按名字带图，
+      // 这里还保留一个下拉用来直接指定主要画的人（不写名字时兜底）
+      drawCastChoices = Array.isArray(data.cast) ? data.cast : [];
+      drawIdentityName = String(data.identity_name || '').trim();
+      drawWhoId = Number(data.character_id || (drawCastChoices[0] && drawCastChoices[0].id) || 0);
+
+      renderDrawWho();
       renderDrawRefs();
     } catch (error) {
       box.textContent = '参考图读不出来：' + error.message;
     }
   }
 
+  function renderDrawWho() {
+    const field = $('drawWhoField');
+    const select = $('drawWho');
+
+    if (!field || !select) return;
+
+    if (!drawCastChoices.length) {
+      field.hidden = true;
+      return;
+    }
+
+    field.hidden = false;
+    select.innerHTML = '';
+
+    drawCastChoices.forEach((item) => {
+      const option = document.createElement('option');
+      option.value = String(item.id);
+      const count = Number(item.ref_count || 0);
+      option.textContent = (item.name || ('角色 ' + item.id)) +
+        (count ? '（' + count + ' 张设定图）' : '');
+      option.selected = Number(item.id) === Number(drawWhoId);
+      select.appendChild(option);
+    });
+  }
+
+  function refRoleText(source, label, owner) {
+    const role = {
+      identity: '你的样子',
+      'identity:script': '你的样子',
+      character: '角色设定',
+      'identity:other': '其他身份'
+    }[source] || '';
+
+    const parts = [];
+
+    if (owner) parts.push('属于' + owner);
+    if (role) parts.push(role);
+    if (label) parts.push(label);
+
+    return parts.join(' · ');
+  }
+
   function renderDrawRefs() {
     const box = $('drawRefs');
 
     if (!box) return;
+
+    const hint = $('drawRefHint');
+
+    if (hint) {
+      const withRefs = drawCastChoices
+        .filter((item) => Number(item.ref_count || 0) > 0)
+        .map((item) => item.name);
+
+      if (drawIdentityName) withRefs.unshift(drawIdentityName);
+
+      hint.textContent = withRefs.length
+        ? '提示词里写到这些名字，就用它们各自的参考图：' + withRefs.join('、')
+        : '';
+
+      hint.hidden = !withRefs.length;
+    }
 
     if (!drawRefChoices.length) {
       box.textContent = '这次没有参考图，会纯按文字画。';
@@ -1400,10 +1483,19 @@
       thumb.alt = item.label || '参考图';
       cell.appendChild(thumb);
 
-      if (item.label) {
+      if (item.owner) {
+        const ownerTag = document.createElement('span');
+        ownerTag.className = 'draw-ref-owner';
+        ownerTag.textContent = item.owner;
+        cell.appendChild(ownerTag);
+      }
+
+      const roleText = refRoleText(item.source, item.label, '');
+
+      if (roleText) {
         const tag = document.createElement('span');
         tag.className = 'draw-ref-label';
-        tag.textContent = item.label;
+        tag.textContent = roleText;
         cell.appendChild(tag);
       }
 
@@ -1654,7 +1746,9 @@
             // 只发她勾上的那几张；一张都没勾就明确发空数组，
             // 不能传 undefined——后端会以为「没挑过」，又退回全部参考图
             ref_images: drawRefChoices.filter((item) => item.on).map((item) => item.url),
-            refs_picked: true
+            refs_picked: true,
+            // 她挑了这次画谁：服务端按这个人把设定图排到第一张
+            character_id: drawWhoId || undefined
           })
         }
       );
@@ -2306,6 +2400,12 @@
   $('optionsEditSave').addEventListener('click', saveOptionsEdit);
 
   $('drawBtn').addEventListener('click', openDrawSheet);
+
+  if ($('drawWho')) {
+    $('drawWho').addEventListener('change', (event) => {
+      drawWhoId = Number(event.target.value || 0);
+    });
+  }
 
   $('drawGenerate').addEventListener('click', generateSceneImage);
 

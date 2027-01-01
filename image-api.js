@@ -1887,6 +1887,14 @@ function register(app, db) {
       if (translated && !hasChinese(translated)) return translated;
     } catch (e) {}
 
+    // 翻译没成功：站点对 V4/V4.5 会把 CJK 字符删掉，少于 10 个直接删光，
+    // 达到 10 个就 400；所以把中文整段剥掉，不留半截中文去撞 400
+    const stripped = cleanText(String(prompt || '').replace(/[\u4e00-\u9fff]+/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (stripped && /[A-Za-z]/.test(stripped)) return stripped;
+
     return prompt;
   }
 
