@@ -606,9 +606,10 @@
       const box = $(containerId);
       box.textContent = '';
 
-      refs.forEach((url, index) => {
+      refs.forEach((entry, index) => {
+        const url = typeof entry === 'string' ? entry : (entry && entry.url) || '';
         const thumb = document.createElement('div');
-        thumb.className = 'ref-thumb';
+        thumb.className = 'ref-thumb with-label';
 
         const img = document.createElement('img');
         img.src = url;
@@ -627,6 +628,23 @@
           renderRefPicker(containerId, refs);
         });
         thumb.appendChild(remove);
+
+        // 每张参考图各写一句说明（发色、瞳色、服装），生图时跟着这张图一起交给模型
+        const label = document.createElement('input');
+        label.type = 'text';
+        label.className = 'ref-label';
+        label.placeholder = '描述（可留空）';
+        label.value = typeof entry === 'string' ? '' : (entry && entry.label) || '';
+        label.addEventListener('input', () => {
+          const current = refs[index];
+
+          if (typeof current === 'string') {
+            refs[index] = { url: current, label: label.value };
+          } else if (current) {
+            current.label = label.value;
+          }
+        });
+        thumb.appendChild(label);
 
         box.appendChild(thumb);
       });

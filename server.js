@@ -201,17 +201,30 @@ function modelHint(message) {
 }
 
 // 参考图：一个角色/人设可以挂多张，统一走 ref_images 表
+// 每张图可以带一句说明（发色/瞳色/服装），读出来是 { url, label }
 function readRefImages(db, ownerType, ownerId) {
   return db.prepare(`
-    SELECT image_url FROM ref_images
+    SELECT image_url, label FROM ref_images
     WHERE owner_type = ? AND owner_id = ?
     ORDER BY sort ASC, id ASC
-  `).all(ownerType, ownerId).map((row) => row.image_url);
+  `).all(ownerType, ownerId).map((row) => ({
+    url: row.image_url,
+    label: row.label || ''
+  }));
 }
 
 function writeRefImages(db, ownerType, ownerId, list, legacyColumnTable) {
-  const urls = (Array.isArray(list) ? list : [])
-    .map((item) => cleanText(item))
+  const entries = (Array.isArray(list) ? list : [])
+    .map((item) => {
+      const url = cleanText(item && typeof item === 'object' ? item.url : item);
+
+      if (!url) return null;
+
+      const label = cleanText(item && typeof item === 'object' ? item.label : '')
+        .slice(0, 200);
+
+      return { url: url, label: label };
+    })
     .filter(Boolean)
     .slice(0, 12);
 
@@ -219,21 +232,21 @@ function writeRefImages(db, ownerType, ownerId, list, legacyColumnTable) {
     'DELETE FROM ref_images WHERE owner_type = ? AND owner_id = ?'
   ).run(ownerType, ownerId);
 
-  urls.forEach((url, index) => {
+  entries.forEach((entry, index) => {
     db.prepare(`
-      INSERT INTO ref_images (owner_type, owner_id, image_url, sort)
-      VALUES (?, ?, ?, ?)
-    `).run(ownerType, ownerId, url, index);
+      INSERT INTO ref_images (owner_type, owner_id, image_url, label, sort)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(ownerType, ownerId, entry.url, entry.label, index);
   });
 
   // 老字段保留成第一张，方便旧代码和备份不至于一片空白
   if (legacyColumnTable) {
     db.prepare(
       `UPDATE ${legacyColumnTable} SET ref_image = ? WHERE id = ?`
-    ).run(urls[0] || '', ownerId);
+    ).run(entries[0] ? entries[0].url : '', ownerId);
   }
 
-  return urls;
+  return entries;
 }
 
 function refListFromBody(body) {
@@ -1104,7 +1117,7 @@ app.get('/api/personas', (req, res) => {
 
   res.json(rows.map((row) => {
     const refs = readRefImages(db, 'persona', row.id);
-    return { ...row, ref_image: refs[0] || row.ref_image || '', ref_images: refs };
+    return { ...row, ref_image: (refs[0] && refs[0].url) || row.ref_image || '', ref_images: refs };
   }));
 });
 
@@ -1204,7 +1217,7 @@ app.get('/api/characters', (req, res) => {
 
   res.json(rows.map((row) => {
     const refs = readRefImages(db, 'character', row.id);
-    return { ...row, ref_image: refs[0] || row.ref_image || '', ref_images: refs };
+    return { ...row, ref_image: (refs[0] && refs[0].url) || row.ref_image || '', ref_images: refs };
   }));
 });
 

@@ -316,6 +316,10 @@ db.exec(`
   );
 `);
 
+// 每张参考图各写一句说明（发色、瞳色、服装），生图时跟着这张图一起交给模型，
+// 不然同一角色有两张不同造型的图时，模型会自己猜、把发色画错
+addColumnIfMissing('ref_images', 'label', "TEXT NOT NULL DEFAULT ''");
+
 db.exec(`
   CREATE INDEX IF NOT EXISTS idx_ref_images_owner
   ON ref_images(owner_type, owner_id, sort)

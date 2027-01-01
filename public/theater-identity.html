@@ -565,7 +565,7 @@
 
         <div class="field">
           <label>参考图</label>
-          <p class="ref-tip">图上会用到这些参考图；每张图下面可以写一句备注（留空也行），画的时候会一起告诉模型。</p>
+          <p class="ref-tip">图上会用这些参考图；每张图下面写一句描述（比如发色、瞳色、衣服，留空也行），画的时候会按编号一起告诉模型，发色和瞳色就不会认错。</p>
           <div class="ref-picker" id="identityRefPicker"></div>
           <div class="ref-actions">
             <button class="ghost" type="button" onclick="pickIdentityRefFiles()">上传参考图</button>
@@ -708,11 +708,11 @@
         });
         thumb.appendChild(remove);
 
-        // 给每张图写一句备注（可留空），生图时会一并交给模型
+        // 给每张图写一句描述（发色、瞳色、服装），生图时会一并交给模型
         const label = document.createElement('input');
         label.type = 'text';
         label.className = 'ref-label';
-        label.placeholder = '备注（可留空）';
+        label.placeholder = '描述：发色、瞳色、服装（可留空）';
         label.value = refLabelOf(entry);
         label.addEventListener('input', () => {
           const current = modalRefImages[index];
@@ -1057,7 +1057,9 @@
             identity_desc: identity.desc || '',
             identity_avatar: '',
             identity_ref_images: Array.isArray(identity.ref_images)
-              ? identity.ref_images
+              ? identity.ref_images.map((entry) => (typeof entry === 'string'
+                  ? { url: entry, label: '' }
+                  : { url: (entry && entry.url) || '', label: (entry && entry.label) || '' }))
               : []
           })
         });

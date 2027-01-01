@@ -19,7 +19,7 @@ module.exports = function (app, db) {
     const list = [];
 
     value.forEach((item) => {
-      let url = cleanText(item);
+      let url = cleanText(item && typeof item === 'object' ? item.url : item);
 
       if (!url) return;
 
@@ -32,9 +32,11 @@ module.exports = function (app, db) {
       }
 
       if (!url.startsWith('/uploads/')) return;
-      if (list.includes(url)) return;
+      if (list.some((entry) => entry.url === url)) return;
 
-      list.push(url);
+      const label = cleanText(item && typeof item === 'object' ? item.label : '');
+
+      list.push(label ? { url: url, label: label } : url);
     });
 
     return list.slice(0, 4);

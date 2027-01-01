@@ -497,6 +497,32 @@ module.exports = function (app, db) {
     return list;
   }
 
+  // 跟 ownerRefImages 同一批图，但把每张的说明（发色/瞳色/服装）一起带出来
+  function ownerRefLabels(ownerType, ownerId, legacyUrl) {
+    let rows = [];
+
+    try {
+      rows = db.prepare(`
+        SELECT image_url, label FROM ref_images
+        WHERE owner_type = ? AND owner_id = ?
+        ORDER BY sort ASC, id ASC
+      `).all(ownerType, ownerId);
+    } catch (e) {
+      rows = [];
+    }
+
+    const map = {};
+
+    rows.forEach((row) => {
+      const url = refImageUrl(row.image_url);
+      const label = cleanText(row.label);
+
+      if (url && label && !map[url]) map[url] = label;
+    });
+
+    return map;
+  }
+
   // 角色的全局设定图：角色自己的 + 它绑的用户人设的（跟生图接口的兜底逻辑一致）
   function characterRefImages(characterId) {
     if (!Number(characterId)) return [];
@@ -610,13 +636,26 @@ module.exports = function (app, db) {
     // 一张身份卡上放了两版样子（比如换了造型的设定图）时，
     // 生图模型会被两张脸带跑。这里只按她排的顺序处理，
     // 但不再让别的身份卡/别的角色的图排在「这个人的脸」前面。
-    const MAX_REFS = 3;
+    // 有描述的图最多 5 张：身份卡 2 张 + 角色设定 2 张再留 1 张余量，
+    // 免得写好的发色瞳色说明被 3 张的上限挤掉
+    const MAX_REFS = 5;
 
     // 老会话（1.2.20 之前建的）身上没存 identity_refs，
     // 这时候回剧本里按身份名把那张身份卡的参考图捞出来，不然她会以为设定图没用上
-    let identityRefs = safeJsonParse(session.identity_refs, [])
-      .map(refImageUrl)
-      .filter(Boolean);
+    // 会话里存的身份图可能是 { url, label }（建会话时从身份卡抄过来的说明），
+    // 先把地址抽出来，说明留着后面 remember 用
+    let identityRefs = [];
+    safeJsonParse(session.identity_refs, []).forEach((entry) => {
+      const url = refImageUrl(entry && typeof entry === 'object' ? entry.url : entry);
+
+      if (!url || identityRefs.includes(url)) return;
+
+      identityRefs.push(url);
+
+      const label = entry && typeof entry === 'object' ? cleanText(entry.label) : '';
+
+      if (label && !labels[url]) labels[url] = label;
+    });
     let identityTag = 'identity';
     let matchedCard = null;
 
@@ -694,6 +733,37 @@ module.exports = function (app, db) {
       if (name) characterNames[id] = name;
 
       const list = characterRefImages(id);
+
+      // 角色设定图上写的说明（发色、瞳色、服装）也带出来，按地址记进 labels
+      const ownLabels = ownerRefLabels('character', id, '');
+
+      try {
+        const rowPersona = db.prepare(
+          'SELECT user_persona_id FROM characters WHERE id = ?'
+        ).get(id);
+        let personaId = Number(rowPersona && rowPersona.user_persona_id) || 0;
+
+        if (!personaId) {
+          const fallbackPersona = db.prepare(`
+            SELECT id FROM user_personas
+            ORDER BY is_default DESC, id DESC
+            LIMIT 1
+          `).get();
+          personaId = Number(fallbackPersona && fallbackPersona.id) || 0;
+        }
+
+        if (personaId) {
+          const personaLabels = ownerRefLabels('persona', personaId, '');
+
+          Object.keys(personaLabels).forEach((url) => {
+            if (!ownLabels[url]) ownLabels[url] = personaLabels[url];
+          });
+        }
+      } catch (e) {}
+
+      Object.keys(ownLabels).forEach((url) => {
+        if (!labels[url]) labels[url] = ownLabels[url];
+      });
 
       if (name) {
         characterRefsByOwner[name] = characterRefsByOwner[name] || [];
@@ -866,37 +936,42 @@ module.exports = function (app, db) {
       group.indexes.push(index + 1);
     });
 
-    const labelsFor = (indexes) => {
-      const found = indexes
-        .map((number) => cleanText(labels[list[number - 1]]))
+    // 每张图各说各的：「图 1：银发、红瞳、白裙」，
+    // 让她写的发色/瞳色/服装绑死在对应那张图上，多发色时不串
+    const perImageText = (indexes) => {
+      const parts = indexes
+        .map((number) => {
+          const label = cleanText(labels[list[number - 1]]);
+          if (!label) return '';
+          const usable = asciiOnly
+            ? label.replace(/[^\x20-\x7e]/g, '').trim()
+            : label;
+          if (!usable) return '';
+          return (asciiOnly ? 'image ' : '图 ') + number + (asciiOnly ? ': ' : '：') + usable;
+        })
         .filter(Boolean);
 
-      if (!found.length) return '';
-      if (asciiOnly) {
-        return found
-          .filter((label) => !/[\u4e00-\u9fff]/.test(label))
-          .join(', ')
-          .replace(/[^\x20-\x7e]/g, '')
-          .trim();
-      }
-
-      return found.join('、');
+      return parts.join(asciiOnly ? '; ' : '；');
     };
 
     // 单角色（只有一个人的图）：说清这是人物外貌参考就行，不写名字
     if (grouped.length <= 1) {
       const allIndexes = list.map((url, index) => index + 1);
-      const labelText = labelsFor(allIndexes);
+      const perText = perImageText(allIndexes);
 
-      if (!labelText) {
+      if (!perText) {
         return asciiOnly
           ? 'The reference image(s) show this character; keep their look from the reference.'
           : '';
       }
 
-      if (asciiOnly) return 'Reference image shows this character (' + labelText + ').';
+      if (asciiOnly) {
+        return 'The reference image(s) show this character; each image says what it shows: ' +
+          perText + '. Keep every detail exactly as described there (hair color, eye color, outfit).';
+      }
 
-      return '参考图里是这个人的样子（' + labelText + '）。';
+      return '参考图里是这个人的样子，每张图说明里写了它管什么：' +
+        perText + '。发色、瞳色、服装都按说明来，不要自己改。';
     }
 
     // 多角色：别只用 ref 序号。模型不知道「Character A」是谁，
@@ -904,19 +979,20 @@ module.exports = function (app, db) {
     const parts = grouped.map((group, index) => {
       const alias = cleanText(aliasMap[group.owner]) ||
         'Character ' + String.fromCharCode(65 + index);
-      const labelText = labelsFor(group.indexes);
+      const perText = perImageText(group.indexes);
       const position = 'reference ' + group.indexes.join('+');
       const rawOwner = asciiOnly ? '' : cleanText(group.owner);
       const who = rawOwner && !/[\u4e00-\u9fff]/.test(rawOwner)
         ? (rawOwner + ' = ' + alias + ' (' + position + ')')
         : (alias + ' uses the ' + position);
 
-      return labelText ? who + ', ' + labelText : who;
+      return perText ? who + ' — ' + perText : who;
     });
 
     return 'Reference images: ' + parts.join('; ') +
       '. Two separate people, each one looks only like their own reference image; ' +
-      'do not blend their faces, hair or outfits, and keep each on their own body.';
+      'do not blend their faces, hair or outfits, and keep each on their own body. ' +
+      'Every image has its own description: hair color, eye color and outfit must match the image that is described, never another image.';
   }
 
   // 服务端内部调 /api/generate-image：复用它的模型选择、参考图和 base64 落盘逻辑。

@@ -165,14 +165,30 @@ function register(app, db) {
     }
 
     function pushOwner(ownerType, ownerId, legacyUrl) {
-      const rows = db.prepare(`
-        SELECT image_url FROM ref_images
-        WHERE owner_type = ? AND owner_id = ?
-        ORDER BY sort ASC, id ASC
-      `).all(ownerType, ownerId);
+      let rows = [];
+
+      try {
+        rows = db.prepare(`
+          SELECT image_url, label FROM ref_images
+          WHERE owner_type = ? AND owner_id = ?
+          ORDER BY sort ASC, id ASC
+        `).all(ownerType, ownerId);
+      } catch (e) {
+        rows = [];
+      }
 
       if (rows.length) {
-        rows.forEach((row) => push(row.image_url));
+        rows.forEach((row) => {
+          const entry = refEntry(row.image_url, files);
+
+          if (!entry) return;
+
+          const label = cleanText(row.label);
+
+          if (label) entry.label = label;
+
+          files.push(entry);
+        });
       } else {
         push(legacyUrl);
       }
