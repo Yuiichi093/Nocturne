@@ -635,7 +635,7 @@
       if (meta.with_reference === false && meta.reference_error) {
         const note = document.createElement('div');
         note.className = 'image-note image-note-inline';
-        note.textContent = '这次没套上参考图：' + describeImageError(meta.reference_error);
+        note.textContent = '这次没套上参考图：' + friendlyReferenceError(meta.reference_error);
         block.appendChild(note);
       } else if (Number(meta.reference_count) === 0) {
         // 压根没有参考图可用：把原因说具体，别只写「都没挂」
@@ -1493,6 +1493,26 @@
     if (typeof data.error === 'string' && data.error.trim()) return data.error.trim();
 
     return pickErrorText(data.error, depth + 1);
+  }
+
+  // 参考图失败的原因也走同一套人话，别在卡片下面再把原始 JSON 贴一遍
+  function friendlyReferenceError(message) {
+    const raw = String(message || '');
+
+    if (/请上传一个 image 文件|image is required|缺少.*image/i.test(raw)) {
+      return '参考图没被中转认出来（它说「请上传一个 image 文件」），这张图还是画出来了，但没带上你的设定图。';
+    }
+
+    if (/NovelAI 返回了内部错误/i.test(raw)) {
+      return '中转那边 NovelAI 接口报内部错误，参考图这次没走通；这张图是退回纯文字画的。';
+    }
+
+    if (/Error encoding v4 director references|director reference|non-200 response: 400/i.test(raw)) {
+      return 'NAI 精准参考只收 1024×1536 / 1536×1024 / 1472×1472 三种画布，参考图尺寸没对上；' +
+        '新版已自动缩放，要是还这样，换一张竖版或方形的设定图再试。';
+    }
+
+    return describeImageError(raw);
   }
 
   // 审核拦截单独给人话，别把裸 JSON 怼给她
