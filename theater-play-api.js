@@ -296,7 +296,7 @@ module.exports = function (app, db) {
   }
 
   // 让文本模型根据最近剧情写一句画面描述（不是台词，是画面）
-  async function writeImagePrompt(session, script, history) {
+  async function writeImagePrompt(session, script, history, imageModel) {
     const rows = Array.isArray(history) && history.length
       ? history
       : recentSceneRows(session.id, 10);
@@ -336,7 +336,9 @@ module.exports = function (app, db) {
       '2. 不要写对白，不要抄任何台词原文，不要写"他说/她说"，不要总结剧情，不要写"接下来"。',
       '3. 不要出现引号、编号、括号备注、创作说明。',
       '4. 用第三人称描述，不要用"你"。',
-      '5. 只输出一行中文，60 到 120 字。'
+      imageModel && /^nai-diffusion-/i.test(cleanText(imageModel.model))
+        ? '5. 只输出一行英文提示词，逗号分隔，50 到 100 个英文词，不要写中文。'
+        : '5. 只输出一行中文，60 到 120 字。'
     ].join('\n');
 
     const user = [
@@ -2060,7 +2062,7 @@ module.exports = function (app, db) {
       }
 
       try {
-        prompt = await writeImagePrompt(session, script);
+        prompt = await writeImagePrompt(session, script, null, modelRow);
         autoPrompted = true;
       } catch (error) {
         console.error('[剧场生图] 自动写描述失败，改用剧情原文兜底：' + (error && error.message));

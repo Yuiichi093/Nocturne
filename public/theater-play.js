@@ -1522,6 +1522,11 @@
         '或者这条路径被站点拦住了。去「模型设置」里核对地址再试';
     }
 
+    if (/不支持的?中文字符|中文.*(字符|提示词)|CJK/i.test(raw) && /prompt|提示词/i.test(raw)) {
+      return '这个模型只接受英文提示词：把描述换成英文标签或英文句子再试' +
+        '（例如：a red apple on a white table, simple background）';
+    }
+
     if (/content[ _]policy|safety system|moderation_blocked/i.test(raw)) {
       const code = /moderation_blocked/i.test(raw)
         ? 'moderation_blocked'

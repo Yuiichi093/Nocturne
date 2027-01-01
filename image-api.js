@@ -232,6 +232,29 @@ function register(app, db) {
   }
 
   // 有的平台 HTTP 200 但 body 里是错误（魔搭就是 errors.message），别当成「返回格式不认识」
+  // NAI 系列模型只认英文提示词：中文会被站点直接拒掉（"含不受支持的中文字符"）。
+  // 所以发过去之前先检查，必要的话用文本模型翻成英文。
+  function hasChinese(text) {
+    return /[\u4e00-\u9fff]/.test(String(text || ''));
+  }
+
+  function isNaiModel(modelName) {
+    return /^nai-diffusion-/i.test(cleanText(modelName));
+  }
+
+  // 把 NAI 模型的英文要求翻译成人话；不是这类报错就原样返回
+  function naiPromptHint(message) {
+    const text = cleanText(message);
+
+    if (/不支持的?中文字符|中文.*(字符|提示词)|CJK|only.*English|English.*only/i.test(text) &&
+        /prompt|提示词/i.test(text)) {
+      return '这个模型只接受英文提示词：把画面描述换成英文标签或英文句子再试' +
+        '（例如：a red apple on a white table, simple background）';
+    }
+
+    return text;
+  }
+
   function imageApiError(data) {
     if (!data) return '';
 
@@ -256,6 +279,10 @@ function register(app, db) {
     // 参考图被平台无视/拒收时常见的说法，翻译成人话
     if (/unknown (parameter|field)|unrecognized|unexpected (keyword|parameter)|invalid.*image|not support/i.test(text)) {
       return '这个模型不认图里的内容（可能不支持带参考图），只按文字画了';
+    }
+
+    if (/不支持的?中文字符|中文.*(字符|提示词)|CJK/i.test(text) && /prompt|提示词/i.test(text)) {
+      return naiPromptHint(text);
     }
 
     return text ? '生图接口报错：' + text.slice(0, 160) : '';
@@ -1079,6 +1106,7 @@ function register(app, db) {
       headers.Authorization = 'Bearer ' + modelRow.api_key;
     }
 
+    const naiProbe = isNaiModel(modelRow.model);
     const lines = [];
     let generationOk = false;
 
@@ -1096,7 +1124,7 @@ function register(app, db) {
           headers: { ...headers, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model: modelRow.model,
-            prompt: '一颗放在白桌上的红苹果，简单背景',
+            prompt: naiProbe ? 'a red apple on a white table, simple background' : '一颗放在白桌上的红苹果，简单背景',
             n: 1,
             size: '1024x1024'
           }),
@@ -1156,7 +1184,7 @@ function register(app, db) {
     }
 
     if (!generationOk) {
-      throw new Error(genError || '生图接口不可用');
+      throw new Error(naiProbe ? naiPromptHint(genError || '生图接口不可用') : (genError || '生图接口不可用'));
     }
 
     // NAI 精准参考用的是原生接口，不是 /images/edits，
@@ -1186,7 +1214,7 @@ function register(app, db) {
         // 于是误判成「不支持带图」
         const form = new FormData();
         form.append('model', modelRow.model);
-        form.append('prompt', '把这张图的背景改成浅蓝色');
+        form.append('prompt', naiProbe ? 'change the background of this image to light blue' : '把这张图的背景改成浅蓝色');
         form.append('n', '1');
         form.append('size', '1024x1024');
         const blob = new Blob([TINY_PNG], { type: 'image/png' });
@@ -1254,13 +1282,55 @@ function register(app, db) {
       lines.push('参考图：没走 /images/edits（' + editError.slice(0, 60) + '）');
       lines.push('　　不过它接受 image_url 参数：参考图是公网链接时，会改走异步任务带图生成，仍然用得上');
     } else {
-      lines.push('参考图：用不了（' + (editError || '未知原因') + '）');
+      lines.push('参考图：用不了（' + (naiProbe ? naiPromptHint(editError || '未知原因') : (editError || '未知原因')) + '）');
     }
 
     return { ok: true, reply: lines.join('\n') };
   }
 
   register.probe = probeImage;
+
+  // NAI 只吃英文：中文提示词先交给文本模型翻成英文。
+  // 文本模型不可用/翻译失败也不拦着，原样发出去，由站点报错再说。
+  async function naiEnglishPrompt(modelRow, prompt) {
+    if (!hasChinese(prompt)) return prompt;
+
+    let translateRow = null;
+
+    try {
+      // 翻译是生图请求的一部分，用「剧场生图描述」那个文本模型，
+      // 没指定就落到默认文本模型；不能挑到生图模型自己。
+      const { getTaskModelRow } = require('./llm');
+
+      if (typeof getTaskModelRow === 'function') {
+        translateRow = getTaskModelRow('theater_prompt');
+      }
+    } catch (e) {}
+
+    if (!translateRow) return prompt;
+
+    try {
+      const { callModel } = require('./llm');
+      const result = await callModel({
+        modelRow: translateRow,
+        system: '你是翻译。把用户给的画面描述翻译成英文提示词，用于 Stable Diffusion / NAI 生图。只输出英文提示词本身，不要解释，不要引号，不要编号，用逗号分隔标签。',
+        user: prompt,
+        temperature: 0.2,
+        maxTokens: 300,
+        timeoutMs: 30000,
+        usageSource: 'image_prompt_translate'
+      });
+
+      const translated = cleanText(result && result.content)
+        .replace(/^["'\u201c\u201d\u2018\u2019]+|["'\u201c\u201d\u2018\u2019]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (translated && !hasChinese(translated)) return translated;
+    } catch (e) {}
+
+    return prompt;
+  }
 
   async function requestImage(modelRow, prompt, size) {
     const headers = {
@@ -1440,9 +1510,15 @@ function register(app, db) {
       : referenceImages(Number(req.body && req.body.character_id || 0));
 
     // NAI 模型才吃画师串；参数和默认值一样时不改走原接口
+    let finalPrompt = prompt;
+
+    if (naiModel(modelRow.model)) {
+      finalPrompt = await naiEnglishPrompt(modelRow, prompt);
+    }
+
     const inputPrompt = naiModel(modelRow.model)
-      ? naiPrompt(modelRow, prompt)
-      : prompt;
+      ? naiPrompt(modelRow, finalPrompt)
+      : finalPrompt;
     const useNaiNative = naiModel(modelRow.model) &&
       naiSettingsConfigured(modelRow);
 
