@@ -292,6 +292,8 @@ addColumnIfMissing('model_profiles', 'billing_mode', "TEXT NOT NULL DEFAULT 'tok
 // 按次计费时，每调一次多少钱（元）
 addColumnIfMissing('model_profiles', 'price_per_call', 'REAL NOT NULL DEFAULT 0');
 // NAI 生图参数：画师串、负面词、步数、引导系数、采样器、种子（空=随机）
+// 画风串：她可以给这个模型单独填一段画风/质量提示词，每次都拼在最前面
+addColumnIfMissing('model_profiles', 'style_prompt', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('model_profiles', 'nai_artist', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('model_profiles', 'nai_negative', "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing('model_profiles', 'nai_steps', 'INTEGER NOT NULL DEFAULT 28');

@@ -227,6 +227,11 @@
     <div class="sheet-handle"></div>
     <h2>给这一幕画一张</h2>
     <p class="sheet-tip">画面描述留空，就让 AI 按最近几段剧情自己写；填了就用你写的。描述里写到角色名，就自动用她的设定图。</p>
+    <button class="sheet-btn ghost" id="drawWritePrompt" type="button">按剧情帮我写画面描述</button>
+    <div class="field">
+      <label for="drawWish">想看什么（可留空，会结合剧情一起写）</label>
+      <input id="drawWish" type="text" autocomplete="off" placeholder="例如：想看她在雪里回头">
+    </div>
     <textarea id="drawPrompt" placeholder="描述想看的画面，用中文写也行"></textarea>
     <div class="field" id="drawWhoField" hidden>
       <label for="drawWho">没写名字时默认画谁</label>

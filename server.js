@@ -341,6 +341,7 @@ app.get('/api/models', (req, res) => {
       billing_mode,
       price_per_call,
       nai_artist,
+      style_prompt,
       nai_negative,
       nai_steps,
       nai_scale,
@@ -446,8 +447,15 @@ app.put('/api/models/:id', (req, res) => {
 
   // NAI 生图参数：只收界面能填的几项，步数和引导系数先检查范围
   const nai = parseNaiSettings(body);
+
   if (nai.error) {
     return res.status(400).json({ error: nai.error });
+  }
+
+  // 画风串：每个模型单独一段，生图时拼在最前面（NAI 画师串不会互相覆盖）
+  if (body.style_prompt !== undefined) {
+    db.prepare('UPDATE model_profiles SET style_prompt = ? WHERE id = ?')
+      .run(cleanText(body.style_prompt).slice(0, 1000), row.id);
   }
 
   Object.keys(nai.updates).forEach((column) => {

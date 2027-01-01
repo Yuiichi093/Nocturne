@@ -1703,6 +1703,57 @@
     }
   }
 
+  // 只让文本模型读最近剧情 + 她想看的，写一句画面描述填到输入框里，
+  // 让她自己看一眼、改一改再生成；这一步不画图
+  async function writeDrawPromptFromStory() {
+    const button = $('drawWritePrompt');
+    const promptInput = $('drawPrompt');
+    const wishInput = $('drawWish');
+    const status = $('drawStatus');
+
+    if (!button || !promptInput) return;
+
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = '在读剧情…';
+
+    try {
+      const response = await fetch(
+        '/api/theater/sessions/' + sessionId + '/image-prompt',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            wish: wishInput ? wishInput.value.trim() : ''
+          })
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || '没写出来');
+      }
+
+      promptInput.value = data.prompt || '';
+      promptInput.focus();
+      if (status) {
+        status.classList.remove('error');
+        status.textContent = data.wish
+          ? '按剧情和你说的「' + data.wish.slice(0, 24) + '」写好了，改一改就能画'
+          : '按最近剧情写好了，改一改就能画';
+      }
+    } catch (error) {
+      if (status) {
+        status.classList.add('error');
+        status.textContent = '写画面描述失败：' + friendlyImageError(error.message);
+      }
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
   async function generateSceneImage(options) {
     if (drawing) return;
 
@@ -1742,6 +1793,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             prompt: reusePrompt || typedPrompt,
+            wish: $('drawWish') ? $('drawWish').value.trim() : '',
             size: sizeInput ? sizeInput.value : '1024x1024',
             // 只发她勾上的那几张；一张都没勾就明确发空数组，
             // 不能传 undefined——后端会以为「没挑过」，又退回全部参考图；
@@ -1770,6 +1822,7 @@
       }
 
       if (promptInput) promptInput.value = '';
+      if ($('drawWish')) $('drawWish').value = '';
 
       hideDrawing();
       dropDrawingNotice();
@@ -2411,6 +2464,10 @@
   }
 
   $('drawGenerate').addEventListener('click', generateSceneImage);
+
+  if ($('drawWritePrompt')) {
+    $('drawWritePrompt').addEventListener('click', writeDrawPromptFromStory);
+  }
 
   $('imageViewer').addEventListener('click', closeImage);
 

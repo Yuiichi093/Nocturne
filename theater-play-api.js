@@ -361,7 +361,9 @@ module.exports = function (app, db) {
   }
 
   // 让文本模型根据最近剧情写一句画面描述（不是台词，是画面）
-  async function writeImagePrompt(session, script, history, imageModel) {
+  // 她写的那一句「我想看的画面」：只当成想看什么，不当成完整提示词，
+  // 要跟最近剧情一起交给文本模型，由模型写出一句有剧情背景的英文画面描述
+  async function writeImagePrompt(session, script, history, imageModel, wish, wantChinese) {
     const rows = Array.isArray(history) && history.length
       ? history
       : recentSceneRows(session.id, 10);
@@ -393,11 +395,13 @@ module.exports = function (app, db) {
       return '【' + label + '】' + content;
     }).filter((line) => line.replace(/^【[^】]*】/, '').trim()).join('\n');
 
-    const isNai = imageModel && /^nai-diffusion-/i.test(cleanText(imageModel.model));
+    const isNai = !wantChinese && imageModel &&
+      /^nai-diffusion-/i.test(cleanText(imageModel.model));
 
     const system = [
       '你是一个插画师，负责给互动小说画插画。',
       '根据下面的最近剧情，写一段可以直接交给文生图模型的画面描述。',
+      '先读剧情，把这一帧该有的动作、情绪、关系、气氛写进描述；她如果说了「想看什么」，就把它放进这一帧里，不要只翻译她那句话。',
       '要求：',
       '1. 只写这一帧看得见的东西：环境、光线、时间、人物姿态与表情、衣饰、前景和背景。',
       '2. 不要写对白，不要抄任何台词原文，不要写"他说/她说"，不要总结剧情，不要写"接下来"。',
@@ -417,12 +421,16 @@ module.exports = function (app, db) {
         : '5. 只输出一行中文，60 到 120 字。'
     ].join('\n');
 
+    const wishText = cleanText(wish).slice(0, 300);
+
     const user = [
       '剧本：' + script.title,
       script.premise ? '背景：' + String(script.premise).slice(0, 400) : '',
       '',
       '最近剧情（旧→新）：',
-      sceneText
+      sceneText,
+      wishText ? '她想看什么（只作参考，不要照抄原话）：' + wishText : '',
+      wishText ? '合起来写一句画面描述：要有剧情里刚发生的动作和情绪，也要包含她想看的元素；不要写成翻译。' : ''
     ].filter(Boolean).join('\n');
 
     const result = await callModel({
@@ -2364,10 +2372,14 @@ module.exports = function (app, db) {
       : '1024x1024';
 
     let prompt = cleanText(body.prompt).slice(0, 400);
+    // 她只写了一句「想看什么」（比如「想看她在雪里回头」）时，不当完整提示词用，
+    // 留着跟剧情一起交给文本模型写完整英文画面描述
+    const wish = cleanText(body.wish).slice(0, 300);
     let autoPrompted = false;
     let autoPromptError = '';
 
-    // 不写描述就让模型按最近剧情自己写一句画面
+    // 不写描述就让模型按最近剧情自己写一句画面；
+    // 只写了一句 short wish 的也走这条，让她写的那句进到剧情上下文里
     if (!prompt) {
       if (!recentSceneRows(session.id, 10).length) {
         return res.status(400).json({
@@ -2382,7 +2394,7 @@ module.exports = function (app, db) {
       }
 
       try {
-        prompt = await writeImagePrompt(session, script, null, modelRow);
+        prompt = await writeImagePrompt(session, script, null, modelRow, wish);
         autoPrompted = true;
       } catch (error) {
         console.error('[剧场生图] 自动写描述失败，改用剧情原文兜底：' + (error && error.message));
@@ -2620,6 +2632,59 @@ module.exports = function (app, db) {
     }
 
     res.json(imageResponse);
+  });
+
+  // 只让文本模型按最近剧情 + 她想看的写一句画面描述，给前端填进输入框让她改
+  // 不生成图：这一步只产出文字，让她先看一眼再决定画不画
+  app.post('/api/theater/sessions/:id/image-prompt', async (req, res) => {
+    const session = db.prepare('SELECT * FROM theater_sessions WHERE id = ?')
+      .get(req.params.id);
+
+    if (!session) {
+      return res.status(404).json({ error: '剧场会话不存在' });
+    }
+
+    const script = db.prepare('SELECT * FROM theater_scripts WHERE id = ?')
+      .get(session.script_id);
+
+    if (!script) {
+      return res.status(404).json({ error: '剧本不存在' });
+    }
+
+    if (!recentSceneRows(session.id, 10).length) {
+      return res.status(400).json({ error: '这一章还没有剧情内容，先让故事跑几轮再画' });
+    }
+
+    if (!textModelRow()) {
+      return res.status(400).json({
+        error: '还没有配置文本模型，没法按剧情写画面描述；你可以自己写一句再生成'
+      });
+    }
+
+    const body = req.body || {};
+    const modelRow = imageModelRow(Number(body.model_id || 0)) || imageModelRow(0);
+    const wish = cleanText(body.wish).slice(0, 300);
+
+    // 她想要英文提示词就直接给英文；默认给中文句子，她改起来顺口
+    const wantEnglish = body.english === true ||
+      (modelRow && /^nai-diffusion-/i.test(cleanText(modelRow.model)));
+
+    try {
+      const prompt = await writeImagePrompt(
+        session,
+        script,
+        null,
+        wantEnglish ? modelRow : null,
+        wish,
+        !wantEnglish
+      );
+
+      res.json({ ok: true, prompt, wish });
+    } catch (error) {
+      res.status(error.status || 502).json({
+        error: '按剧情写画面描述失败：' + error.message
+      });
+    }
   });
 
   // ---------- 插画消息：隐藏 / 显示 / 删除 ----------

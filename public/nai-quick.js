@@ -187,6 +187,7 @@
     const bits = [];
 
     if (String(row.nai_artist || '').trim()) bits.push('画师串');
+    if (String(row.style_prompt || '').trim()) bits.push('画风');
     if (String(row.nai_negative || '').trim()) bits.push('负面词');
 
     const steps = numberOr(row.nai_steps, 28);
@@ -252,6 +253,10 @@
           <textarea id="naiqArtist" rows="2" placeholder="artist:xxx, artist:yyy"></textarea>
         </div>
         <div class="naiq-field">
+          <label for="naiqStyle">画风串（每次拼在最前面，可留空）</label>
+          <textarea id="naiqStyle" rows="2" placeholder="例如：soft watercolor, pastel colors, delicate lineart"></textarea>
+        </div>
+        <div class="naiq-field">
           <label for="naiqNegative">负面词</label>
           <textarea id="naiqNegative" rows="2" placeholder="留空用默认：lowres, bad anatomy, bad hands, text, watermark"></textarea>
         </div>
@@ -289,6 +294,7 @@
       mask,
       modelName: byId('naiqModel'),
       artist: byId('naiqArtist'),
+      style: byId('naiqStyle'),
       negative: byId('naiqNegative'),
       steps: byId('naiqSteps'),
       scale: byId('naiqScale'),
@@ -319,6 +325,7 @@
   function fillForm(row) {
     ui.modelName.textContent = row.name || row.model || '';
     ui.artist.value = row.nai_artist || '';
+    ui.style.value = row.style_prompt || '';
     ui.negative.value = row.nai_negative || '';
 
     const steps = numberOr(row.nai_steps, 28);
@@ -380,6 +387,7 @@
 
     const payload = {
       nai_artist: ui.artist.value,
+      style_prompt: ui.style.value,
       nai_negative: ui.negative.value,
       nai_steps: steps,
       nai_scale: scale,

@@ -796,6 +796,10 @@
         <textarea id="naiArtist" rows="2" placeholder="artist:xxx, artist:yyy"></textarea>
       </div>
       <div class="field">
+        <label for="naiStyle">画风串（每次拼在最前面，可留空）</label>
+        <textarea id="naiStyle" rows="2" placeholder="例如：soft watercolor, pastel colors, delicate lineart"></textarea>
+      </div>
+      <div class="field">
         <label for="naiNegative">负面词</label>
         <textarea id="naiNegative" rows="2" placeholder="留空用默认：lowres, bad anatomy, bad hands, text, watermark"></textarea>
       </div>
@@ -915,6 +919,7 @@
 
       naiEditingId = Number(row.id) || 0;
       $('naiArtist').value = row.nai_artist || '';
+      if ($('naiStyle')) $('naiStyle').value = row.style_prompt || '';
       $('naiNegative').value = row.nai_negative || '';
 
       const steps = Number(row.nai_steps);
@@ -974,6 +979,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             nai_artist: $('naiArtist').value,
+            style_prompt: $('naiStyle') ? $('naiStyle').value : '',
             nai_negative: $('naiNegative').value,
             nai_steps: steps,
             nai_scale: scale,

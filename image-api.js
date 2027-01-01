@@ -504,13 +504,27 @@ function register(app, db) {
     return /^nai-diffusion-/i.test(cleanText(model));
   }
 
-  // 画师串只拼在描述前面，不替她改写法；已经原样写在描述里就不重复拼
+  // 画师串 / 画风串只拼在描述前面，不替她改写法；已经原样写在描述里就不重复拼
   function naiPrompt(modelRow, prompt) {
+    const text = String(prompt || '');
+    const heads = [];
+
     const artist = cleanText(modelRow && modelRow.nai_artist);
+    const style = cleanText(modelRow && modelRow.style_prompt);
 
-    if (!artist || prompt.includes(artist)) return prompt;
+    if (artist && !text.includes(artist)) heads.push(artist);
+    if (style && !text.includes(style)) heads.push(style);
 
-    return artist + ', ' + prompt;
+    return heads.length ? heads.join(', ') + ', ' + text : text;
+  }
+
+  // 画风串：所有生图模型都生效，拼在提示词最前面
+  function withStylePrompt(modelRow, prompt) {
+    const style = cleanText(modelRow && modelRow.style_prompt);
+
+    if (!style || String(prompt || '').includes(style)) return prompt;
+
+    return style + ', ' + prompt;
   }
 
   // 和默认值完全一样时继续走原来的接口，别因为点开保存过一次就换了路
@@ -2054,6 +2068,7 @@ function register(app, db) {
       name: row.name,
       model: row.model,
       nai_artist: row.nai_artist || '',
+      style_prompt: row.style_prompt || '',
       nai_negative: row.nai_negative || '',
       nai_steps: row.nai_steps == null ? 28 : row.nai_steps,
       nai_scale: row.nai_scale == null ? 5 : row.nai_scale,
@@ -2098,7 +2113,7 @@ function register(app, db) {
 
     const inputPrompt = naiModel(modelRow.model)
       ? naiPrompt(modelRow, finalPrompt)
-      : finalPrompt;
+      : withStylePrompt(modelRow, finalPrompt);
     const useNaiNative = naiModel(modelRow.model) &&
       naiSettingsConfigured(modelRow);
 
