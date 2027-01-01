@@ -312,6 +312,13 @@
       margin-bottom: 10px;
     }
 
+    .ref-tip {
+      margin: 0 0 8px;
+      color: var(--muted, #8a8278);
+      font-size: var(--fs-xs, calc(11px * var(--font-scale, 1)));
+      line-height: 1.5;
+    }
+
     .ref-thumb {
       position: relative;
       width: 72px;
@@ -553,6 +560,7 @@
 
         <div class="field">
           <label>参考图</label>
+          <p class="ref-tip">图上会用到这些参考图；每张图下面可以写一句备注（留空也行），画的时候会一起告诉模型。</p>
           <div class="ref-picker" id="identityRefPicker"></div>
           <div class="ref-actions">
             <button class="ghost" type="button" onclick="pickIdentityRefFiles()">上传参考图</button>
@@ -695,11 +703,11 @@
         });
         thumb.appendChild(remove);
 
-        // 给每张图写一句说明，生图时会一并交给模型
+        // 给每张图写一句备注（可留空），生图时会一并交给模型
         const label = document.createElement('input');
         label.type = 'text';
         label.className = 'ref-label';
-        label.placeholder = '这张参考什么？';
+        label.placeholder = '备注（可留空）';
         label.value = refLabelOf(entry);
         label.addEventListener('input', () => {
           const current = modalRefImages[index];

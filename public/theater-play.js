@@ -1744,8 +1744,11 @@
             prompt: reusePrompt || typedPrompt,
             size: sizeInput ? sizeInput.value : '1024x1024',
             // 只发她勾上的那几张；一张都没勾就明确发空数组，
-            // 不能传 undefined——后端会以为「没挑过」，又退回全部参考图
-            ref_images: drawRefChoices.filter((item) => item.on).map((item) => item.url),
+            // 不能传 undefined——后端会以为「没挑过」，又退回全部参考图；
+            // 带上 owner：服务端按这个说清「哪张是谁的」
+            ref_images: drawRefChoices
+              .filter((item) => item.on)
+              .map((item) => ({ url: item.url, owner: item.owner || '' })),
             refs_picked: true,
             // 她挑了这次画谁：服务端按这个人把设定图排到第一张
             character_id: drawWhoId || undefined

@@ -298,13 +298,20 @@ module.exports = function (app, db) {
   // 她写的中文画面描述不直接丢给生图模型：交给文本模型翻成英文标签/句子，
   // 不成功就返回原句，让后面的生图接口再兜一层
   async function translateScenePrompt(prompt, nameMap) {
+    translateScenePrompt.lastOk = false;
+    const result = await translateScenePromptInner(prompt, nameMap);
+    translateScenePrompt.lastOk = result.ok;
+    return result.text;
+  }
+
+  async function translateScenePromptInner(prompt, nameMap) {
     const text = cleanText(prompt);
 
-    if (!text || !/[\u4e00-\u9fff]/.test(text)) return text;
+    if (!text || !/[\u4e00-\u9fff]/.test(text)) return { text: text, ok: true };
 
     const modelRow = textModelRow();
 
-    if (!modelRow) return text;
+    if (!modelRow) return { text: text, ok: false };
 
     // 提示词里写的是中文名（「花雪一」），翻译后要保住名字里的中文或固定英文写法，
     // 不然翻丢了就认不出这是谁、参考图也配不上
@@ -346,11 +353,11 @@ module.exports = function (app, db) {
         .trim();
 
       if (translated && !/[\u4e00-\u9fff]/.test(translated) && /[A-Za-z]/.test(translated)) {
-        return translated;
+        return { text: translated, ok: true };
       }
     } catch (error) {}
 
-    return text;
+    return { text: text, ok: false };
   }
 
   // 让文本模型根据最近剧情写一句画面描述（不是台词，是画面）
@@ -2396,9 +2403,13 @@ module.exports = function (app, db) {
 
     // NAI 只吃英文：她写的画面描述如果是中文，先翻成英文标签再发，
     // 没翻成也不拦着——生图接口里还有一层翻译/去中文的保底
+    let promptTranslated = false;
+
     if (prompt && /^nai-diffusion-/i.test(cleanText(modelRow.model)) &&
         /[\u4e00-\u9fff]/.test(prompt)) {
       prompt = await translateScenePrompt(prompt, mentionedBefore);
+      promptTranslated = Boolean(translateScenePrompt.lastOk) &&
+        !/[\u4e00-\u9fff]/.test(cleanText(prompt));
     }
 
     // 翻译可能把人名意译没了，英文里再认一遍
@@ -2416,9 +2427,12 @@ module.exports = function (app, db) {
 
     // 只在她确实写了中文名、要翻译时才补这段英文别名提示；
     // 英文提示词里夹中文名会被 NAI 删掉，反而把意思弄乱
-    if (mentionedBefore.length) {
-      const nameHint = '(characters in this picture: ' +
-        mentionedBefore.map((name) => aliasMap[name]).join(', ') + ')';
+    if (mentionedBefore.length && promptTranslated) {
+      // 英文提示词里不能夹中文名（站点会把 CJK 删掉/直接 400），只写 Character A/B；
+      // 说短一点，别把 512 token 的提示词预算吃掉
+      const nameHint = mentionedBefore
+        .map((name) => aliasMap[name] + ' = the reference image of that character')
+        .join('; ') + '. Different people; keep each face and outfit on its own person.';
       if (prompt && !prompt.includes(nameHint)) prompt = nameHint + ' ' + prompt;
     }
 
@@ -2439,11 +2453,34 @@ module.exports = function (app, db) {
     // 前端明确挑了图就严格按她挑的来：一张都没勾就是 0 张，不许偷偷补全
     const refsPicked = body.refs_picked === true || Array.isArray(body.ref_images);
 
-    // 挑选只决定「发哪几张」，说明按地址从剧本里补回来
-    const refImages = refsPicked
+    // 挑选只决定「发哪几张」，说明按地址从剧本里补回来；
+    // 前端如果传的是 { url, owner } 也认，owner 以页面当时显示的为准
+    const pickedRefs = refsPicked
       ? (Array.isArray(body.ref_images) ? body.ref_images : [])
-        .map((url) => cleanText(url))
-        .filter(Boolean)
+        .map((item) => {
+          if (item && typeof item === 'object') {
+            return {
+              url: cleanText(item.url),
+              owner: cleanText(item.owner)
+            };
+          }
+
+          return { url: cleanText(item), owner: '' };
+        })
+        .filter((item) => item.url)
+      : [];
+    const pickedOwners = {};
+
+    pickedRefs.forEach((item) => {
+      if (item.url && item.owner) pickedOwners[item.url] = item.owner;
+    });
+
+    Object.keys(pickedOwners).forEach((url) => {
+      if (!sceneRefs.refOwners[url]) sceneRefs.refOwners[url] = pickedOwners[url];
+    });
+
+    const refImages = refsPicked
+      ? pickedRefs.map((item) => item.url)
       : sceneRefs.refImages;
 
     // 参考图各自是谁：多角色时把「哪张是谁」写进画面描述，
