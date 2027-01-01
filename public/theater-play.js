@@ -1500,7 +1500,8 @@
     const raw = String(message || '');
 
     if (/请上传一个 image 文件|image is required|缺少.*image/i.test(raw)) {
-      return '参考图没被中转认出来（它说「请上传一个 image 文件」），这张图还是画出来了，但没带上你的设定图。';
+      return '参考图没被中转认出来：它说「请上传一个 image 文件」，' +
+        'multipart 和 JSON+base64 两种带图都试过了都没收。这张图还是画出来了，但没带上你的设定图。';
     }
 
     if (/NovelAI 返回了内部错误/i.test(raw)) {
