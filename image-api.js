@@ -654,6 +654,206 @@ function register(app, db) {
     }
   }
 
+  // 站点自己的 OpenAI Chat 生图格式：最后一条 user 消息的 content 是一个 JSON 字符串，
+  // 内层字段 prompt / size [w,h] / character_references 等；参考图走 character_references
+  // （V4.5 支持 character / style / character&style，服务端自己缩放到 1024×1536 黑底画布）。
+  // 这是空悲切这类中转文档里写明的「精准参考」用法，原生 /ai/generate-image 反而收不稳。
+  // NovelAI 官方桌面端的精准参考上传方式：multipart，一个 request JSON 分块
+  // （不带 filename）+ 每张参考图一个 director_ref_N 分块；JSON 里只写
+  // director_reference_images_cached 引用分块名，不再塞 base64。
+  function naiPreciseReferenceBody(payload, images) {
+    const refs = Array.isArray(images) ? images : [];
+
+    if (!refs.length) return null;
+
+    const params = { ...(payload.parameters || {}) };
+    delete params.director_reference_images;
+    params.director_reference_images_cached = refs.map((_b64, index) => ({
+      cache_secret_key: crypto.randomBytes(32).toString('hex'),
+      data: 'director_ref_' + index
+    }));
+
+    const request = { ...payload, parameters: params };
+    const boundary = '----NocturneNai' + crypto.randomBytes(16).toString('hex');
+    const chunks = [];
+    const push = (value) => {
+      chunks.push(Buffer.isBuffer(value) ? value : Buffer.from(String(value), 'utf8'));
+    };
+
+    push('--' + boundary + '\r\n');
+    push('Content-Disposition: form-data; name="request"\r\n');
+    push('Content-Type: application/json\r\n\r\n');
+    push(JSON.stringify(request));
+    push('\r\n');
+
+    refs.forEach((b64, index) => {
+      push('--' + boundary + '\r\n');
+      push('Content-Disposition: form-data; name="director_ref_' + index +
+        '"; filename="blob"\r\n');
+      push('Content-Type: image/png\r\n\r\n');
+      push(Buffer.from(b64, 'base64'));
+      push('\r\n');
+    });
+
+    push('--' + boundary + '--\r\n');
+
+    return {
+      body: Buffer.concat(chunks),
+      contentType: 'multipart/form-data; boundary=' + boundary
+    };
+  }
+
+  async function requestNaiChatReference(modelRow, headers, prompt, size, refs) {
+    const usableRefs = Array.isArray(refs) ? refs.slice(0, 16) : [];
+    const { width, height } = naiDimensions(size);
+    const model = cleanText(modelRow.model);
+    const isV5 = /^nai-diffusion-5-/i.test(model);
+    const type = naiReferenceType(model);
+
+    const characterRefs = [];
+
+    for (const ref of usableRefs) {
+      try {
+        const raw = fs.readFileSync(ref.file);
+        let buffer = raw;
+
+        let mime = 'image/png';
+
+        if (/^nai-diffusion-4-5-/i.test(model)) {
+          // V4.5 精准参考服务端会自己缩放；本地先规整到合法 PNG，免得站点解不开
+          const prepared = prepareV45Reference(raw);
+
+          if (prepared) {
+            buffer = prepared;
+          } else if (/^\xff\xd8\xff/.test(raw.slice(0, 3).toString('latin1'))) {
+            mime = 'image/jpeg';
+          } else if (/^RIFF....WEBP/.test(raw.slice(0, 12).toString('latin1'))) {
+            mime = 'image/webp';
+          }
+        }
+
+        characterRefs.push({
+          image: 'data:' + mime + ';base64,' + buffer.toString('base64'),
+          type,
+          strength: 1,
+          ...(isV5 ? {} : { fidelity: 1 })
+        });
+      } catch (e) {}
+    }
+
+    if (usableRefs.length && !characterRefs.length) {
+      throw new Error('参考图读不出来，没法带图生成');
+    }
+
+    const negative = cleanText(modelRow.nai_negative) || NAI_DEFAULT_NEGATIVE;
+
+    const inner = {
+      prompt,
+      negative_prompt: negative,
+      size: [width, height],
+      steps: naiStepsValue(modelRow),
+      scale: naiScaleValue(modelRow),
+      sampler: naiSamplerValue(modelRow),
+      image_format: 'png'
+    };
+
+    const seed = naiSeedValue(modelRow);
+
+    if (Number.isFinite(Number(seed)) && Number(seed) > 0) {
+      inner.seed = Number(seed);
+    }
+
+    if (characterRefs.length) inner.character_references = characterRefs;
+
+    const body = {
+      model,
+      messages: [{ role: 'user', content: JSON.stringify(inner) }],
+      stream: false
+    };
+
+    let lastError = '';
+
+    for (const url of buildUrls(modelRow.base_url, 'chat/completions')) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 240000);
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: controller.signal
+        });
+
+        const text = await response.text();
+
+        if (!response.ok) {
+          lastError = naiErrorText(text) || ('HTTP ' + response.status);
+
+          if (response.status === 404 || response.status === 405) continue;
+
+          throw new Error(lastError);
+        }
+
+        let data = null;
+
+        try {
+          data = JSON.parse(text);
+        } catch (e) {}
+
+        const content = cleanText(
+          data && data.choices && data.choices[0] &&
+          data.choices[0].message && data.choices[0].message.content
+        );
+
+        // 站点文档：回复 content 里是 Markdown 图片 ![image_0](data:image/png;base64,...)
+        const matches = [];
+        const pattern = /!\[[^\]]*\]\((data:image\/[^;)]+;base64,[^)]+)\)/g;
+        let match = null;
+
+        while ((match = pattern.exec(content)) !== null) {
+          matches.push(match[1]);
+        }
+
+        if (!matches.length && /^data:image\//.test(content)) matches.push(content);
+
+        if (matches.length) {
+          const first = matches[0];
+          const base64 = first.slice(first.indexOf(',') + 1);
+          return { url: saveImage(Buffer.from(base64, 'base64'), '.png') };
+        }
+
+        // 有的中转会把图放 data[] 或 zip 里，兜一下
+        const rows = data && Array.isArray(data.data) ? data.data : [];
+        const firstRow = rows.find((row) => row && (row.b64_json || row.url)) || null;
+
+        if (firstRow && firstRow.b64_json) {
+          return { url: saveImage(Buffer.from(firstRow.b64_json, 'base64'), '.png') };
+        }
+
+        if (firstRow && firstRow.url) {
+          const imageResponse = await fetch(firstRow.url);
+          const buffer = Buffer.from(await imageResponse.arrayBuffer());
+
+          if (buffer.length) return { url: saveImage(buffer, '.png') };
+        }
+
+        const image = extractZipImage(Buffer.from(text, 'utf8'));
+
+        if (image) return { url: saveImage(image.buffer, image.ext) };
+
+        throw new Error(naiErrorText(content) || 'Chat 生图返回里没有图片');
+      } catch (error) {
+        if (error.name === 'AbortError') throw new Error('NAI Chat 生图超时');
+        lastError = error.message || lastError;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    throw new Error(lastError || 'Chat 生图接口不可用');
+  }
+
   async function requestNaiImage(modelRow, headers, prompt, size, refs) {
     const model = cleanText(modelRow.model);
     const { width, height } = naiDimensions(size);
@@ -734,6 +934,11 @@ function register(app, db) {
     };
 
     let lastError = '';
+    // 有参考图就走官方那套 multipart（request 分块 + director_ref_N 二进制分块）：
+    // 把 base64 直接塞 JSON 的旧写法，NovelAI 会当没看见甚至报内部错误
+    const multipartRefBody = images.length
+      ? naiPreciseReferenceBody(payload, images)
+      : null;
 
     for (const url of buildUrls(modelRow.base_url, 'ai/generate-image')) {
       const controller = new AbortController();
@@ -742,8 +947,11 @@ function register(app, db) {
       try {
         const response = await fetch(url, {
           method: 'POST',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          headers: multipartRefBody
+            ? { ...headers, 'Content-Type': multipartRefBody.contentType,
+              Accept: 'application/zip, application/octet-stream' }
+            : { ...headers, 'Content-Type': 'application/json' },
+          body: multipartRefBody ? multipartRefBody.body : JSON.stringify(payload),
           signal: controller.signal
         });
 
@@ -1236,6 +1444,91 @@ function register(app, db) {
     'base64'
   );
 
+  // 站点文档里的精准参考走 Chat 格式；测试时也真发一次带小图的请求，
+  // 这样「测试」结果能直接看出哪条参考图路是通的
+  async function probeNaiChatReference(modelRow) {
+    const headers = {
+      'Content-Type': 'application/json',
+      ...parseHeaders(modelRow.extra_headers)
+    };
+
+    if (!headers.Authorization && !headers.authorization) {
+      headers.Authorization = 'Bearer ' + modelRow.api_key;
+    }
+
+    const model = cleanText(modelRow.model);
+    const isV5 = /^nai-diffusion-5-/i.test(model);
+    const type = naiReferenceType(model);
+    const small = prepareV45Reference(TINY_PNG) || TINY_PNG;
+    const inner = {
+      prompt: 'a red apple on a white table, simple background',
+      negative_prompt: NAI_DEFAULT_NEGATIVE,
+      size: [832, 1216],
+      steps: 4,
+      scale: NAI_DEFAULT_SCALE,
+      sampler: NAI_DEFAULT_SAMPLER,
+      image_format: 'png',
+      character_references: [{
+        image: 'data:image/png;base64,' + small.toString('base64'),
+        type,
+        strength: 1,
+        ...(isV5 ? {} : { fidelity: 1 })
+      }]
+    };
+
+    let reason = '';
+
+    for (const url of buildUrls(modelRow.base_url, 'chat/completions')) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 120000);
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model,
+            messages: [{ role: 'user', content: JSON.stringify(inner) }],
+            stream: false
+          }),
+          signal: controller.signal
+        });
+
+        const text = await response.text();
+
+        if (response.ok) {
+          let data = null;
+          try { data = JSON.parse(text); } catch (e) {}
+
+          const content = cleanText(
+            data && data.choices && data.choices[0] &&
+            data.choices[0].message && data.choices[0].message.content
+          );
+
+          if (/!\[[^\]]*\]\(data:image\//.test(content) || /^data:image\//.test(content)) {
+            return { ok: true };
+          }
+
+          reason = naiErrorText(content) || '返回里没有图片';
+          break;
+        }
+
+        reason = naiErrorText(text) || ('HTTP ' + response.status);
+
+        if (response.status === 404 || response.status === 405) continue;
+
+        break;
+      } catch (error) {
+        reason = error.name === 'AbortError' ? '请求超时' : (error.message || reason);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    return { ok: false, reason: naiPromptHint(reason || '未知原因') };
+  }
+
+
   // 带一张小图，真发一次 NAI 原生精准参考请求；通不通都别瞎猜
   async function probeNaiReference(modelRow, headers) {
     const payload = {
@@ -1290,6 +1583,8 @@ function register(app, db) {
     };
 
     let reason = '';
+    const refImages = payload.parameters.director_reference_images;
+    const multipartRefBody = naiPreciseReferenceBody(payload, refImages);
 
     for (const url of buildUrls(modelRow.base_url, 'ai/generate-image')) {
       const controller = new AbortController();
@@ -1298,8 +1593,11 @@ function register(app, db) {
       try {
         const response = await fetch(url, {
           method: 'POST',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          headers: multipartRefBody
+            ? { ...headers, 'Content-Type': multipartRefBody.contentType,
+              Accept: 'application/zip, application/octet-stream' }
+            : { ...headers, 'Content-Type': 'application/json' },
+          body: multipartRefBody ? multipartRefBody.body : JSON.stringify(payload),
           signal: controller.signal
         });
 
@@ -1435,12 +1733,20 @@ function register(app, db) {
     // NAI 精准参考走原生接口，不测 /images/edits；
     // 但也不能凭空说"可用"——带一张小图真发一次原生请求，失败就如实说
     if (naiPreciseReferenceModel(modelRow.model)) {
+      const chatRef = await probeNaiChatReference(modelRow);
+
+      if (chatRef.ok) {
+        lines.push('参考图：可用（站点 Chat 精准参考 character_references，生成时会自动带上）');
+        return { ok: true, reply: lines.join('\n') };
+      }
+
       const naiRef = await probeNaiReference(modelRow, headers);
 
       if (naiRef.ok) {
         lines.push('参考图：可用（NAI 原生精准参考，生成时会自动带上）');
       } else {
-        lines.push('参考图：没走通（' + naiRef.reason + '），生成时会退回纯文字');
+        lines.push('参考图：没走通（Chat 格式：' + chatRef.reason +
+          '；NAI 原生：' + naiRef.reason + '），生成时会退回纯文字');
       }
 
       return { ok: true, reply: lines.join('\n') };
@@ -1695,7 +2001,7 @@ function register(app, db) {
 
         lastError = looksLikeHtml(text, response.headers.get('content-type'))
           ? htmlErrorText(text) + '（HTTP ' + response.status + '）'
-          : text.slice(0, 300);
+          : (naiErrorText(text) || text.slice(0, 300));
 
         // 404 / 405 多半是路径不对，换下一个候选地址
         if (response.status !== 404 && response.status !== 405) {
@@ -1789,6 +2095,24 @@ function register(app, db) {
       })();
 
       if (refs.length && naiPreciseReferenceModel(modelRow.model)) {
+        // 1. 站点文档写明的精准参考：OpenAI Chat 格式 + character_references
+        //    （空悲切这类中转里，原生 /ai/generate-image 收不稳，Chat 这条路才是文档推荐）
+        try {
+          const result = await requestNaiChatReference(
+            modelRow,
+            headers,
+            inputPrompt,
+            size,
+            refs
+          );
+
+          return res.json({ ok: true, url: result.url, with_reference: true });
+        } catch (e) {
+          referenceError = 'Chat 格式精准参考没走通：' +
+            String((e && e.message) || '').slice(0, 160);
+        }
+
+        // 2. NAI 原生 /ai/generate-image（严格按 NovelAI 协议）
         try {
           const result = await requestNaiImage(
             modelRow,
@@ -1800,12 +2124,11 @@ function register(app, db) {
 
           return res.json({ ok: true, url: result.url, with_reference: true });
         } catch (e) {
-          referenceError = 'NAI 原生参考图没走通：' +
-            String((e && e.message) || '').slice(0, 160);
+          referenceError += '；NAI 原生参考图没走通：' +
+            String((e && e.message) || '').slice(0, 140);
         }
 
-        // NAI 原生带图失败（常见于中转不支持 /ai/generate-image 或参数被拒）：
-        // 改走通用的 /images/edits 带图，别直接掉到纯文字
+        // 3. 通用的 /images/edits 带图
         try {
           const result = await requestImageWithReference(
             modelRow,

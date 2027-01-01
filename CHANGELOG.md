@@ -9,6 +9,13 @@ CI 用 '## [' + 版本 + ']' 去这份文件里找这一版，找不到就只发
 别插入「## [未发布]」这类占位标题，会把最新一版顶掉。
 -->
 
+## [1.3.1] - 2027-01-01
+
+### 修复
+- 参考图生成新增「站点 Chat 精准参考」通道：按中转文档走 `POST /chat/completions` 的 `character_references`（V4.5 用 character / fidelity，V5 用 character_mainoutfit），生成时先试它，再退到 NAI 原生、再退到通用 edits；「测试」里也会显示 Chat 精准参考能不能用。
+- NAI 原生参考图上传改成官方桌面端那套 multipart（`request` JSON 分块 + `director_ref_N` 图片分块，JSON 里只写 `director_reference_images_cached`），不再把 base64 塞在 JSON 里。
+- 测试结果和错误提示里的裸 JSON 换成可读原因，不再把 `{"error":{"message":...}}` 原样贴出来。
+
 ## [1.3.0] - 2027-01-01
 
 ### 变更

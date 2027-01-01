@@ -1517,6 +1517,11 @@
       return '中转那边连「文字+图片一起发」的 JSON 也没接住，参考图还是没带上。';
     }
 
+    if (/Chat 格式精准参考|character_references|Chat 生图/.test(raw)) {
+      return '中转的 Chat 精准参考（character_references）这次没走通，参考图还是没带上；' +
+        '如果反复这样，把模型设置里的测试结果发我看一眼。';
+    }
+
     return describeImageError(raw);
   }
 
